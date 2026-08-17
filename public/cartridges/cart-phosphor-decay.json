@@ -1,0 +1,13 @@
+{
+  "id": "phosphor-decay",
+  "title": "Phosphor Decay",
+  "author": "bitweaver",
+  "version": "0.1.0",
+  "description": "Signal interference patterns that decay over time. A study in entropy.",
+  "tags": ["generative", "visual", "entropy"],
+  "plays": 1247,
+  "rating": 4.7,
+  "price": 0,
+  "thumbnail": "",
+  "source": "@name phosphor-decay\n@author bitweaver\n@version 0.1.0\n@description Signal interference patterns that decay over time.\n\n; State\n(var t 0)\n(var px 0)\n(var py 0)\n\n(fn _init []\n  (cls 0)\n  (set px 64)\n  (set py 64))\n\n(fn _update []\n  (set t (+ t 0.016))\n  ; Wander the cursor with noise.\n  (set px (+ 64 (* 30 (math.sin (* t 0.7)))))\n  (set py (+ 64 (* 30 (math.cos (* t 0.9))))))\n\n(fn _draw []\n  (cls 0)\n  ; Draw decaying interference rings.\n  (for [i 1 8]\n    (let [r (+ i 2 (math.sin (+ t i)))]\n      (circb (flr px) (flr py) (flr r) (% (+ i (flr (* t 2))) 16))))\n  ; Bright center pixel.\n  (pset (flr px) (flr py) 4)\n  ; Title.\n  (print \"PHOSPHOR\" 44 4 12)\n  (print \"DECAY\" 52 12 13))"
+}

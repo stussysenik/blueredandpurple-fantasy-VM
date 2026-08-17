@@ -1,0 +1,13 @@
+{
+  "id": "dungeon-roulette",
+  "title": "Dungeon Roulette",
+  "author": "bitweaver",
+  "version": "0.1.0",
+  "description": "A tiny roguelite room. Dodge the hazards, collect the orb.",
+  "tags": ["roguelite", "action", "survival"],
+  "plays": 2104,
+  "rating": 4.8,
+  "price": 0,
+  "thumbnail": "",
+  "source": "@name dungeon-roulette\n@author bitweaver\n@version 0.1.0\n@description A tiny roguelite room. Dodge hazards, collect the orb.\n\n(var px 64)\n(var py 64)\n(var score 0)\n(var hazards [])\n(var orbs [])\n(var t 0)\n(var game-over false)\n\n(fn spawn-hazard []\n  (table.insert hazards {\n    :x (flr (rnd 120))\n    :y (flr (rnd 120))\n    :vx (- (rnd 2) 1)\n    :vy (- (rnd 2) 1)\n    :c 2}))\n\n(fn spawn-orb []\n  (table.insert orbs {\n    :x (+ 10 (flr (rnd 108)))\n    :y (+ 10 (flr (rnd 108)))\n    :c 4}))\n\n(fn _init []\n  (cls 0)\n  (set px 64)\n  (set py 64)\n  (set score 0)\n  (set hazards [])\n  (set orbs [])\n  (set game-over false)\n  (for [i 1 5] (spawn-hazard))\n  (spawn-orb))\n\n(fn _update []\n  (set t (+ t 0.016))\n  (when (not game-over)\n    (when (btn 0) (set px (- px 1)))\n    (when (btn 1) (set px (+ px 1)))\n    (when (btn 2) (set py (- py 1)))\n    (when (btn 3) (set py (+ py 1)))\n    (set px (math.max 2 (math.min 125 px)))\n    (set py (math.max 8 (math.min 125 py)))\n    (each [_ h (ipairs hazards)]\n      (set h.x (+ h.x h.vx))\n      (set h.y (+ h.y h.vy))\n      (when (or (< h.x 2) (> h.x 125)) (set h.vx (- h.vx)))\n      (when (or (< h.y 8) (> h.y 125)) (set h.vy (- h.vy))))\n    (each [_ h (ipairs hazards)]\n      (when (and (< (math.abs (- h.x px)) 4) (< (math.abs (- h.y py)) 4))\n        (set game-over true)))\n    (each [i o (ipairs orbs)]\n      (when (and (< (math.abs (- o.x px)) 6) (< (math.abs (- o.y py)) 6))\n        (set score (+ score 1))\n        (table.remove orbs i)\n        (spawn-orb)\n        (spawn-hazard)\n        (break))))))\n\n(fn _draw []\n  (cls 0)\n  (rectb 1 7 126 120 15)\n  (each [_ h (ipairs hazards)]\n    (pset (flr h.x) (flr h.y) h.c)\n    (pset (+ (flr h.x) 1) (flr h.y) h.c)\n    (pset (flr h.x) (+ (flr h.y) 1) h.c)\n    (pset (+ (flr h.x) 1) (+ (flr h.y) 1) h.c))\n  (each [_ o (ipairs orbs)]\n    (circb (flr o.x) (flr o.y) (% (flr (* t 4)) 4) o.c))\n  (pset px py 5)\n  (pset (- px 1) py 6)\n  (pset (+ px 1) py 6)\n  (pset px (- py 1) 6)\n  (pset px (+ py 1) 6)\n  (print (.. \"SCORE \" score) 4 0 4)\n  (when game-over\n    (print \"GAME OVER\" 40 50 2)\n    (print \"PRESS Z\" 44 60 12)\n    (when (btn 4) (_init))))"
+}

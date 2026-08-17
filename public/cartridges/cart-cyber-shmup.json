@@ -1,0 +1,13 @@
+{
+  "id": "cyber-shmup",
+  "title": "Cyber Shmup",
+  "author": "bitweaver",
+  "version": "1.0.0",
+  "description": "Fast retro space arcade shmup with audio sfx and explosions.",
+  "tags": ["arcade", "action", "shmup"],
+  "plays": 3892,
+  "rating": 4.9,
+  "price": 0,
+  "thumbnail": "",
+  "source": "@name cyber-shmup\n@author bitweaver\n@version 1.0.0\n@description Fast retro space arcade shmup.\n\n(var px 60)\n(var py 108)\n(var score 0)\n(var bullets [])\n(var enemies [])\n(var stars [])\n(var t 0)\n(var shoot-cd 0)\n\n(fn spawn-enemy []\n  (table.insert enemies {\n    :x (+ 8 (rnd 112))\n    :y 0\n    :vy (+ 0.6 (/ (rnd 10) 10))\n    :c 2 }))\n\n(fn _init []\n  (cls 0)\n  (set px 60)\n  (set py 108)\n  (set score 0)\n  (set bullets [])\n  (set enemies [])\n  (set stars [])\n  (for [i 1 24]\n    (table.insert stars { :x (rnd 128) :y (rnd 128) :spd (+ 0.5 (/ (rnd 10) 5)) })))\n\n(fn _update []\n  (set t (+ t 0.02))\n  (set shoot-cd (math.max 0 (- shoot-cd 1)))\n  \n  ; Player movement\n  (when (btn 0) (set px (math.max 4 (- px 2))))\n  (when (btn 1) (set px (math.min 116 (+ px 2))))\n  (when (btn 2) (set py (math.max 16 (- py 2))))\n  (when (btn 3) (set py (math.min 116 (+ py 2))))\n\n  ; Fire laser\n  (when (and (btn 4) (= shoot-cd 0))\n    (set shoot-cd 6)\n    (sfx 1)\n    (table.insert bullets { :x (+ px 4) :y (- py 2) }))\n\n  ; Update stars\n  (each [_ s (ipairs stars)]\n    (set s.y (+ s.y s.spd))\n    (when (> s.y 128) (set s.y 0) (set s.x (rnd 128))))\n\n  ; Spawn enemies\n  (when (= (% (flr (* t 60)) 35) 0)\n    (spawn-enemy))\n\n  ; Update bullets\n  (each [bi b (ipairs bullets)]\n    (set b.y (- b.y 4))\n    (when (< b.y 0) (table.remove bullets bi)))\n\n  ; Update enemies\n  (each [ei e (ipairs enemies)]\n    (set e.y (+ e.y e.vy))\n    ; Collision with bullets\n    (each [bi b (ipairs bullets)]\n      (when (and (< (math.abs (- e.x b.x)) 8) (< (math.abs (- e.y b.y)) 8))\n        (sfx 2)\n        (set score (+ score 50))\n        (table.remove enemies ei)\n        (table.remove bullets bi)\n        (break)))\n    (when (> e.y 128) (table.remove enemies ei))))\n\n(fn _draw []\n  (cls 0)\n  ; Draw starfield\n  (each [_ s (ipairs stars)]\n    (pset (flr s.x) (flr s.y) 15))\n  ; Draw bullets\n  (each [_ b (ipairs bullets)]\n    (rect (flr b.x) (flr b.y) 2 4 10))\n  ; Draw enemies\n  (each [_ e (ipairs enemies)]\n    (circ (flr e.x) (flr e.y) 3 e.c)\n    (pset (flr e.x) (flr e.y) 4))\n  ; Draw player ship\n  (line px (+ py 6) (+ px 4) py 5)\n  (line (+ px 4) py (+ px 8) (+ py 6) 5)\n  (line px (+ py 6) (+ px 8) (+ py 6) 12)\n  ; HUD\n  (rect 0 0 128 10 15)\n  (print (.. \"SCORE \" score) 4 2 4)\n  (print \"CYBER SHMUP\" 70 2 11))"
+}

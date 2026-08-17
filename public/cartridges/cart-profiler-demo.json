@@ -1,0 +1,13 @@
+{
+  "id": "profiler-demo",
+  "title": "Profiler Demo",
+  "author": "bitweaver",
+  "version": "0.1.0",
+  "description": "Live profiler stats rendered by the cartridge itself via stat().",
+  "tags": ["demo", "telemetry", "visual"],
+  "plays": 621,
+  "rating": 4.3,
+  "price": 0,
+  "thumbnail": "",
+  "source": "@name profiler-demo\n@author bitweaver\n@version 0.1.0\n@description Live profiler stats rendered via stat().\n\n(var t 0)\n(var phase 0)\n\n(fn _init []\n  (cls 0)\n  (set t 0)\n  (set phase 0))\n\n(fn _update []\n  (set t (+ t 0.016))\n  (set phase (% (flr (* t 2)) 16)))\n\n(fn _draw []\n  (cls 0)\n  (for [i 1 6]\n    (let [size (+ 10 (* i 8))\n          x (- 64 (* size 0.5))\n          y (- 64 (* size 0.5))\n          c (% (+ i phase) 16)]\n      (rectb x y size size c)))\n  (print \"PROFILER\" 36 2 12)\n  (print \"DEMO\" 56 10 13)\n  (print (.. \"FPS:\" (flr (stat 4))) 4 110 5)\n  (print (.. \"MS:\" (flr (stat 3))) 4 118 6)\n  (print (.. \"PIX:\" (stat 1)) 68 110 7)\n  (print (.. \"VM:\" (stat 2)) 68 118 8))"
+}

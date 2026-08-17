@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "cartridges": [
+    {
+      "id": "phosphor-decay",
+      "title": "Phosphor Decay",
+      "author": "bitweaver",
+      "version": "0.1.0",
+      "description": "Signal interference patterns that decay over time. A study in entropy.",
+      "tags": ["generative", "visual", "entropy"],
+      "plays": 1247,
+      "rating": 4.7,
+      "price": 0,
+      "filename": "cart-phosphor-decay.json"
+    },
+    {
+      "id": "cyber-shmup",
+      "title": "Cyber Shmup",
+      "author": "bitweaver",
+      "version": "1.0.0",
+      "description": "Fast retro space arcade shmup with audio sfx and explosions.",
+      "tags": ["arcade", "action", "shmup"],
+      "plays": 3892,
+      "rating": 4.9,
+      "price": 0,
+      "filename": "cart-cyber-shmup.json"
+    },
+    {
+      "id": "vector-field",
+      "title": "Vector Field",
+      "author": "bitweaver",
+      "version": "0.1.0",
+      "description": "Particles flowing through a curl noise field. Order from chaos.",
+      "tags": ["generative", "particles", "flow"],
+      "plays": 956,
+      "rating": 4.6,
+      "price": 0,
+      "filename": "cart-vector-field.json"
+    },
+    {
+      "id": "profiler-demo",
+      "title": "Profiler Demo",
+      "author": "bitweaver",
+      "version": "0.1.0",
+      "description": "Live profiler stats rendered by the cartridge itself via stat().",
+      "tags": ["demo", "telemetry", "visual"],
+      "plays": 621,
+      "rating": 4.3,
+      "price": 0,
+      "filename": "cart-profiler-demo.json"
+    },
+    {
+      "id": "dungeon-roulette",
+      "title": "Dungeon Roulette",
+      "author": "bitweaver",
+      "version": "0.1.0",
+      "description": "A tiny roguelite room. Dodge the hazards, collect the orb.",
+      "tags": ["roguelite", "action", "survival"],
+      "plays": 2104,
+      "rating": 4.8,
+      "price": 0,
+      "filename": "cart-dungeon-roulette.json"
+    }
+  ]
+}

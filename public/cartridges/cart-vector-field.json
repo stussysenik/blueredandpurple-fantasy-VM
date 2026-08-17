@@ -1,0 +1,13 @@
+{
+  "id": "vector-field",
+  "title": "Vector Field",
+  "author": "bitweaver",
+  "version": "0.1.0",
+  "description": "Particles flowing through a curl noise field. Order from chaos.",
+  "tags": ["generative", "particles", "flow"],
+  "plays": 956,
+  "rating": 4.6,
+  "price": 0,
+  "thumbnail": "",
+  "source": "@name vector-field\n@author bitweaver\n@version 0.1.0\n@description Particles flowing through a curl noise field.\n\n; Particle state: 16 particles with x, y positions.\n(var particles [])\n(var t 0)\n\n(fn _init []\n  (cls 0)\n  (set particles [])\n  (for [i 1 16]\n    (table.insert particles {\n      :x (flr (rnd 128))\n      :y (flr (flr (rnd 128)))\n      :c (% i 16)})))\n\n(fn _update []\n  (set t (+ t 0.02))\n  (each [_ p (ipairs particles)]\n    ; Curl-like flow field.\n    (let [dx (math.sin (+ (* p.x 0.05) t))\n          dy (math.cos (+ (* p.y 0.05) (* t 0.7)))]\n      (set p.x (+ p.x dx))\n      (set p.y (+ p.y dy)))\n    ; Wrap around screen edges.\n    (when (< p.x 0) (set p.x 127))\n    (when (> p.x 127) (set p.x 0))\n    (when (< p.y 0) (set p.y 127))\n    (when (> p.y 127) (set p.y 0))))\n\n(fn _draw []\n  (cls 0)\n  (each [_ p (ipairs particles)]\n    (let [px (flr p.x)\n          py (flr p.y)]\n      (pset px py p.c)\n      (line px py (flr (+ px 3)) (flr (+ py 3)) 8)))\n  (print \"VECTOR\" 52 2 12)\n  (print \"FIELD\" 56 10 13))"
+}
