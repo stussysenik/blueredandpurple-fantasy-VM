@@ -12,6 +12,7 @@ import { createProject, parseProject, serializeProject, PROJECT_EXTENSION } from
 import { parseMeta } from "../kernel/cartridge.js";
 import { initGallery, renderPlayLink } from "./gallery.js";
 import { publishCartridge } from "./gallery-data.js";
+import { listBitTargets, getBitTarget } from "../kernel/bit-targets.js";
 
 // ── DOM Elements ──────────────────────────────────────────────────
 
@@ -102,15 +103,18 @@ async function init(): Promise<void> {
     return;
   }
 
-  // Set up the CRT renderer.
+  // Set up the CRT renderer (adapts to cartridge target at load time).
   try {
-    crt = new CRTRenderer(canvas, DEFAULT_CRT_PARAMS);
+    crt = new CRTRenderer(canvas, getBitTarget(12), DEFAULT_CRT_PARAMS);
     resizeCanvas();
   } catch {
     useCrt = false;
     btnCrt.textContent = "CRT:OFF";
     setStatus("WebGL unavailable — using direct 2D canvas", "");
   }
+
+  // Add bit target selector to the DOM if it doesn't exist.
+  setupBitTargetSelector();
 
   // Check URL params for shared cartridge or checkout return
   checkUrlParams();
@@ -165,7 +169,10 @@ function loop(now: number): void {
 
   // Render output
   if (useCrt && crt) {
-    crt.render(kernel.fb.data, kernel.palette.raw());
+    const target = kernel.getTarget();
+    crt.setFramebufferResolution(target.width, target.height);
+    const rgba = kernel.fb.toRGBA(kernel.palette.raw());
+    crt.renderRGBA(rgba);
   } else {
     const ctx = canvas.getContext("2d")!;
     kernel.render(ctx, canvas.width, canvas.height);
@@ -192,8 +199,18 @@ function loadCartridge(): void {
   try {
     kernel.loadCartridge(source);
     const meta = kernel.getCartridgeMeta();
-    cartNameEl.textContent = meta ? `${meta.name} v${meta.version}` : "custom cart";
-    setStatus("cartridge compiled — RUN ▶", "");
+    const target = kernel.getTarget();
+    cartNameEl.textContent = meta
+      ? `${meta.name} v${meta.version} [${target.label}]`
+      : "custom cart";
+    setStatus(`cartridge compiled — ${target.label} ${target.width}×${target.height} — RUN ▶`, "");
+
+    // Sync the bit target selector to match the loaded cartridge
+    const selector = document.getElementById("bit-target-select") as HTMLSelectElement | null;
+    if (selector) {
+      selector.value = String(target.id);
+      currentBitTarget = target.id;
+    }
   } catch (e) {
     setStatus(`compile error: ${(e as Error).message}`, "error");
   }
@@ -260,7 +277,7 @@ function exportPngCard(): void {
   const author = meta?.author || "anonymous";
   const source = editor.value;
 
-  const cardCanvas = CartridgePNG.exportCard(kernel.fb.data, name, author, source);
+  const cardCanvas = CartridgePNG.exportCard(kernel.fb.data, name, author, source, kernel.getTarget());
   const link = document.createElement("a");
   link.download = `${name}.png`;
   link.href = cardCanvas.toDataURL("image/png");
@@ -621,6 +638,55 @@ function hideMainUI(): void {
 function setStatus(msg: string, cls: string): void {
   statusEl.textContent = msg;
   statusEl.className = "bw-status" + (cls ? ` ${cls}` : "");
+}
+
+// ── Bit Target Selector ───────────────────────────────────────────
+
+let currentBitTarget = 12;
+
+function setupBitTargetSelector(): void {
+  // Find or create the bit target selector in the toolbar.
+  let selector = document.getElementById("bit-target-select") as HTMLSelectElement | null;
+  if (!selector) {
+    const toolbar = document.querySelector("#tab-studio .bw-studio-toolbar");
+    if (!toolbar) return;
+
+    const wrap = document.createElement("div");
+    wrap.className = "bw-bit-target-wrap";
+    wrap.innerHTML = `<label for="bit-target-bit">Target:</label>`;
+
+    selector = document.createElement("select");
+    selector.id = "bit-target-select";
+
+    for (const target of listBitTargets()) {
+      const opt = document.createElement("option");
+      opt.value = String(target.id);
+      opt.textContent = `${target.label} (${target.width}×${target.height})`;
+      selector.appendChild(opt);
+    }
+
+    wrap.appendChild(selector);
+
+    // Insert after the save slot selector
+    const saveSlot = toolbar.querySelector("#save-slot");
+    if (saveSlot && saveSlot.parentElement) {
+      saveSlot.parentElement.after(wrap);
+    } else {
+      toolbar.appendChild(wrap);
+    }
+  }
+
+  selector.value = String(currentBitTarget);
+  selector.addEventListener("change", () => {
+    currentBitTarget = parseInt(selector!.value, 10);
+    // Update the kernel's default target
+    (kernel as any).options = { ...(kernel as any).options, defaultBitTarget: currentBitTarget };
+    // Reconfigure CRT
+    if (crt) {
+      crt.setFramebufferResolution(getBitTarget(currentBitTarget).width, getBitTarget(currentBitTarget).height);
+    }
+    showToast(`Bit target: ${getBitTarget(currentBitTarget).label}`);
+  });
 }
 
 function showToast(msg: string, isError = false): void {

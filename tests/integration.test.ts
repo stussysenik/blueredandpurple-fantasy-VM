@@ -17,9 +17,11 @@ import { dirname, join } from "node:path";
 import { setFennelCompiler, compileFennel, parseMeta } from "../src/kernel/cartridge.js";
 import { LuaVM } from "../src/kernel/vm.js";
 import { Framebuffer } from "../src/kernel/framebuffer.js";
+import { Palette } from "../src/kernel/palette.js";
 import { Profiler } from "../src/kernel/profiler.js";
 import { registerHostAPI } from "../src/kernel/host-api.js";
 import { CartridgeGenerator } from "../src/kernel/generator.js";
+import { getBitTarget, type BitTarget } from "../src/kernel/bit-targets.js";
 import type { CartridgeMeta } from "../src/kernel/types.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -61,7 +63,7 @@ class TestCartridge {
   private running = false;
   private frameCount = 0;
 
-  constructor(source: string, fb: Framebuffer) {
+  constructor(source: string, fb: Framebuffer, target: BitTarget) {
     this.meta = parseMeta(source);
 
     // Compile Fennel → Lua using the REAL compiler.
@@ -69,12 +71,16 @@ class TestCartridge {
 
     // Create VM, register REAL host API.
     this.vm = new LuaVM(true);
+    const palette = new Palette(target);
+    const profiler = new Profiler();
     registerHostAPI(
       this.vm,
       fb,
+      palette,
       new StubAudio() as any,
       new StubInput() as any,
-      new Profiler(),
+      profiler,
+      target,
     );
 
     // Execute the compiled Lua.
@@ -122,6 +128,7 @@ beforeAll(() => {
 // ── Tests ──────────────────────────────────────────────────────────────
 
 describe("roundtrip: Fennel → Lua → execution → pixels", () => {
+
   it("compiles Fennel source to Lua without errors", () => {
     const source = `(print "hello" 0 0 1)`;
     const lua = compileFennel(source);
@@ -130,7 +137,7 @@ describe("roundtrip: Fennel → Lua → execution → pixels", () => {
   });
 
   it("runs a minimal cartridge and produces pixels", () => {
-    const fb = new Framebuffer(128, 128);
+    const fb = new Framebuffer(getBitTarget(12));
     const cart = new TestCartridge(`@name pixel-test
 @author test
 @version 1.0.0
@@ -141,7 +148,7 @@ describe("roundtrip: Fennel → Lua → execution → pixels", () => {
   (pset 64 65 4))
 
 (fn _draw []
-  (pset 10 20 5))`, fb);
+  (pset 10 20 5))`, fb, getBitTarget(12));
 
     cart.start();
     cart.tick();
@@ -152,7 +159,7 @@ describe("roundtrip: Fennel → Lua → execution → pixels", () => {
   });
 
   it("runs a multi-frame cartridge that draws many pixels", () => {
-    const fb = new Framebuffer(128, 128);
+    const fb = new Framebuffer(getBitTarget(12));
     const cart = new TestCartridge(`@name multi-frame
 @author test
 @version 1.0.0
@@ -164,7 +171,7 @@ describe("roundtrip: Fennel → Lua → execution → pixels", () => {
   (rect 10 10 50 50 3)
   (rectb 5 5 60 60 12)
   (circ 64 64 20 7)
-  (print "FRAME" 48 52 15))`, fb);
+  (print "FRAME" 48 52 15))`, fb, getBitTarget(12));
 
     cart.start();
     for (let i = 0; i < 10; i++) cart.tick();
@@ -175,7 +182,7 @@ describe("roundtrip: Fennel → Lua → execution → pixels", () => {
   });
 
   it("draws lines and circles correctly", () => {
-    const fb = new Framebuffer(128, 128);
+    const fb = new Framebuffer(getBitTarget(12));
     const cart = new TestCartridge(`@name shapes
 @author test
 @version 1.0.0
@@ -186,7 +193,7 @@ describe("roundtrip: Fennel → Lua → execution → pixels", () => {
 (fn _draw []
   (line 0 0 127 127 2)
   (circb 64 64 30 11)
-  (rectb 20 20 80 80 14))`, fb);
+  (rectb 20 20 80 80 14))`, fb, getBitTarget(12));
 
     cart.start();
     cart.tick();
@@ -197,7 +204,7 @@ describe("roundtrip: Fennel → Lua → execution → pixels", () => {
   });
 
   it("the host API time() and frame() globals work", () => {
-    const fb = new Framebuffer(128, 128);
+    const fb = new Framebuffer(getBitTarget(12));
     const cart = new TestCartridge(`@name time-test
 @author test
 @version 1.0.0
@@ -211,7 +218,7 @@ describe("roundtrip: Fennel → Lua → execution → pixels", () => {
   (set px (+ px 1)))
 
 (fn _draw []
-  (pset px 64 10))`, fb);
+  (pset px 64 10))`, fb, getBitTarget(12));
 
     cart.start();
     cart.tick();
@@ -227,7 +234,7 @@ describe("roundtrip: Fennel → Lua → execution → pixels", () => {
     const genres = ["plasma", "starfield", "rogue", "automata", "chiptune"] as const;
 
     for (const genre of genres) {
-      const fb = new Framebuffer(128, 128);
+      const fb = new Framebuffer(getBitTarget(12));
       const { source } = CartridgeGenerator.generate({ genre, seed: 42 });
 
       // Should compile without throwing.
@@ -235,7 +242,7 @@ describe("roundtrip: Fennel → Lua → execution → pixels", () => {
       expect(lua.length).toBeGreaterThan(0);
 
       // Should run 60 frames without throwing.
-      const cart = new TestCartridge(source, fb);
+      const cart = new TestCartridge(source, fb, getBitTarget(12));
       cart.start();
       for (let i = 0; i < 60; i++) cart.tick();
 
@@ -246,7 +253,7 @@ describe("roundtrip: Fennel → Lua → execution → pixels", () => {
   });
 
   it("handles Fennel macros and higher-order functions", () => {
-    const fb = new Framebuffer(128, 128);
+    const fb = new Framebuffer(getBitTarget(12));
     const cart = new TestCartridge(`@name advanced-fennel
 @author test
 @version 1.0.0
@@ -262,7 +269,7 @@ describe("roundtrip: Fennel → Lua → execution → pixels", () => {
     (each [i h (ipairs heights)]
       (draw-bar (+ 10 (* i 12)) (- 120 h) h
         (% (+ i 3) 16))))
-  (print "FENNEL" 48 4 12))`, fb);
+  (print "FENNEL" 48 4 12))`, fb, getBitTarget(12));
 
     cart.start();
     cart.tick();

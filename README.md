@@ -1,13 +1,12 @@
 # BitWeaver
 
-> A tiny fantasy console for making, sharing, and playing 12-bit cartridges.
+> A multi-bit fantasy console for making, sharing, and playing cartridges.
 > **Fennel → Lua → Fengari. In the browser. With CRT glow.**
+> **Supports 8, 12, 16, 32, and 64-bit cartridges.**
 
-![BitWeaver](https://img.shields.io/badge/128×128-16%20colors-7c3aed?style=flat-square) ![Fennel](https://img.shields.io/badge/Fennel→Lua-fengari-16a34a?style=flat-square) ![CRT](https://img.shields.io/badge/CRT-shader-f59e0b?style=flat-square)
+![BitWeaver](https://img.shields.io/badge/multi--bit-8%2F12%2F16%2F32%2F64-7c3aed?style=flat-square) ![Fennel](https://img.shields.io/badge/Fennel→Lua-fengari-16a34a?style=flat-square) ![CRT](https://img.shields.io/badge/CRT-shader-f59e0b?style=flat-square)
 
-**BitWeaver** is a fantasy console inspired by PICO-8, built entirely for the web. Every cartridge is a small **Fennel** (Lisp) program that compiles to Lua and runs in a sandboxed VM with a fixed **128×128, 16-color** display. Write code, hit run, and watch it glow on a virtual CRT.
-
-**[Live Demo](https://bitweaver.app)** · **[Try the Studio](https://bitweaver.app#studio)** · **[Browse the Library](https://bitweaver.app#market)**
+**BitWeaver** is a fantasy console inspired by PICO-8, built for the web. Cartridges are **Fennel** (Lisp) programs that compile to Lua and run in a sandboxed VM. Five bit targets let you choose your era — from constrained 8-bit retro to premium 64-bit HD.
 
 ---
 
@@ -15,54 +14,91 @@
 
 Most game engines give you everything. BitWeaver gives you almost nothing — and that's the point.
 
-A **deliberately small** machine forces you to be creative. 128×128 pixels. 16 colors. 6 buttons. A handful of drawing functions. Within those constraints, you build worlds.
+**Five machines, one API.** Write once, target any bit level. The same `cls()`, `pset()`, `print()` calls work everywhere — the machine underneath adapts.
 
-The twist? **Every cartridge is code you can read and understand.** No black boxes, no compiled binaries. A complete game fits in a screenful of Lisp. You can hold the whole thing in your head.
+---
 
-BitWeaver is built for:
-- **Beginners** who want to make their first game without drowning in tooling
-- **Experienced developers** who enjoy creative constraints
-- **Educators** teaching programming through game-making
-- **Anyone** who misses the era when you could understand an entire game
+## Bit Targets
+
+| Target | Resolution | Colors | Audio | API Features |
+|--------|-----------|--------|-------|-------------|
+| **8-bit** | 256×240 | 256 (indexed) | 4 ch | Classic PICO-8 style |
+| **12-bit** | 128×128 | 16 (indexed) | 4 ch | Original BitWeaver |
+| **16-bit** | 320×240 | 65,536 (RGB565) | 6 ch | `rgb()`, `lerp()`, `clamp()`, `atan2()` |
+| **32-bit** | 640×480 | 16.7M + alpha | 8 ch | + `tri()`, `alpha()`, sprite rotation |
+| **64-bit** | 1280×720 | 16.7M + alpha | 16 ch | + `camera()`, shaders, particles, reverb |
+
+### How It Works
+
+Each cartridge declares its target via `@bit N` in metadata:
+
+```fennel
+; @name Space Shooter
+; @author Developer
+; @bit 64
+; @genre shmup
+
+(fn _init []
+  (cls 0))
+
+(fn _draw []
+  ; rgb() available on 16-bit+
+  (var starColor (rgb 255 255 200))
+  (pset (rnd 1280) (rnd 720) starColor))
+```
+
+When loaded, the kernel reconfigures its framebuffer, palette, audio, and host API to match the target. Switch cartridges and the machine transforms.
 
 ---
 
 ## Features
 
 ### 🎮 Studio — Write, Run, Play
-A built-in Fennel editor with syntax highlighting, one-click run, and live reload. Write cartridges in Lisp, compile to Lua on the fly, and watch them run at 60fps with CRT post-processing.
+Built-in Fennel editor with syntax highlighting, one-click run, and live reload. Write cartridges in Lisp, compile to Lua on the fly, run at 60fps with CRT post-processing.
+
+### 🎯 Bit Target Selector
+Choose your target before writing — or let the cartridge decide. The selector shows resolution, color depth, and available features for each target.
+
+### 🛠️ Cartridge Builder
+Programmatic API for building sophisticated multi-asset cartridges:
+
+```typescript
+import { CartridgeBuilder, fromTemplate } from "bitweaver";
+
+// Quick build
+const cart = new CartridgeBuilder()
+  .name("Platformer")
+  .target(32)
+  .genre("platformer")
+  .code(myFennelCode)
+  .config({ gravity: 0.5, lives: 3 })
+  .build();
+
+// From template
+const shmup = fromTemplate("shmup", 64, "Space Warriors");
+```
 
 ### ✨ Procedural Generator
-Synthesize complete, playable cartridges from seeds. Choose a genre — **plasma**, **starfield**, **rogue**, **automata**, **chiptune** — and the generator builds a unique cartridge you can immediately play and edit.
+Synthesize complete, playable cartridges from seeds. Choose a genre — **plasma**, **starfield**, **rogue**, **automata**, **chiptune** — and get a unique cartridge you can immediately play and edit.
 
 ### 🤖 AI Generation (Optional)
-Powered by Cerebras. Describe the game in plain language — *"a quiet fishing game where the lake remembers what you caught"* — and get a playable first draft you can refine by hand.
+Powered by Cerebras. Describe the game in plain language and get a playable first draft.
 
 ### 🖼️ PNG Cartridges
-Export and import cartridges as **steganographic PNG images**. The game lives inside the pixels. Share them anywhere — they're just images.
+Export and import cartridges as **steganographic PNG images**. The game lives inside the pixels. Works at any bit target.
 
-### 🔗 Play Links
-Share cartridges via URL hash or dedicated play routes. No install, no account — just click and play.
+### 🔗 Play Links & Marketplace
+Share cartridges via URL. Browse, buy, and sell via Stripe.
 
-### 🏪 Marketplace
-Browse, buy, and sell finished cartridges via **Stripe**. Creator passes and commercial licensing built in.
-
-### 📺 Authentic 12-bit Display
-A fixed 16-color palette with a full **CRT shader** — scanlines, curvature, vignette, and chromatic aberration. It looks like it should.
+### 📺 Adaptive CRT Shader
+A full WebGL CRT post-processing pipeline that adapts to any resolution — scanlines, curvature, vignette, chromatic aberration, phosphor glow.
 
 ---
 
 ## Quick Start
 
 ```bash
-# Clone the repo
-git clone https://github.com/stussysenik/blueredandpurple-fantasy-VM.git
-cd blueredandpurple-fantasy-VM
-
-# Install dependencies
 npm install
-
-# Start the dev server
 npm run dev
 ```
 
@@ -72,47 +108,60 @@ Open `http://localhost:5173` and start making.
 
 ```bash
 npm run build   # tsc --noEmit && vite build
-npm test        # vitest
-npm run preview # preview the production build
+npm test        # vitest (102 tests)
 ```
 
 ---
 
-## How It Works
+## Architecture
 
 ```
-┌─────────────┐     ┌──────────┐     ┌─────────┐     ┌──────────┐
-│  Fennel src  │ ──► │  Lua AST │ ──► │ Fengari │ ──► │ Framebuffer│
-│  (Lisp)      │     │  (compile)│     │  (VM)   │     │  128×128   │
-└─────────────┘     └──────────┘     └─────────┘     └─────┬────┘
+┌─────────────┐     ┌──────────┐     ┌─────────┐     ┌──────────────┐
+│  Fennel src  │ ──► │  Lua AST │ ──► │ Fengari │ ──► │ Framebuffer   │
+│  (@bit 64)   │     │  (compile)│     │  (VM)   │     │  (1280×720)   │
+└─────────────┘     └──────────┘     └─────────┘     └──────┬───────┘
                                                             │
                                                             ▼
-                                                     ┌──────────┐
-                                                     │ CRT Shader│
-                                                     │ (WebGL)   │
-                                                     └──────────┘
+                                                     ┌──────────────┐
+                                                     │ CRT Shader    │
+                                                     │ (WebGL)       │
+                                                     └──────────────┘
 ```
 
-1. **Write** Fennel code in the Studio editor
-2. **Compile** Fennel → Lua in the browser (Fennel compiler loaded at runtime)
-3. **Execute** Lua in Fengari (pure-JS Lua 5.3 interpreter)
-4. **Draw** to a 128×128 indexed-color framebuffer via host API calls
-5. **Render** through a WebGL CRT shader to the screen
+### Kernel Adaptation
+
+When a cartridge loads, the kernel:
+
+1. **Parses `@bit N`** from cartridge metadata
+2. **Selects the BitTarget** (8, 12, 16, 32, or 64)
+3. **Creates a new Framebuffer** matching the target's resolution and color mode
+4. **Creates a new Palette** (16 colors, 256 colors, or direct RGB)
+5. **Configures the Audio Engine** for the target's channel count
+6. **Registers the Host API** with target-appropriate functions
+
+The process is fast enough to hot-swap cartridges without page reload.
+
+### Color Modes
+
+| Mode | Storage | Used By | Palette |
+|------|---------|---------|---------|
+| `indexed-4bit` | Uint8Array (1B/pixel) | BIT_12 | 16 colors (Sweetie-16) |
+| `indexed-8bit` | Uint8Array (1B/pixel) | BIT_8 | 256 colors (color cube) |
+| `direct-rgb565` | Uint16Array (2B/pixel) | BIT_16 | None (65,536 colors) |
+| `direct-rgba` | Uint32Array (4B/pixel) | BIT_32, BIT_64 | None (16.7M + alpha) |
 
 ---
 
 ## Cartridge API
 
-The Lua host API mirrors PICO-8's minimalist model. Define `_init()`, `_update()`, `_draw()` callbacks to build a cartridge.
-
-### Drawing
+### Drawing (All Targets)
 
 | Function | Description |
 |----------|-------------|
-| `cls([c])` | Clear screen to color c (0–15) |
-| `pset(x, y, c)` | Set pixel at (x, y) to color c |
-| `pget(x, y)` | Get pixel color at (x, y) |
-| `line(x0, y0, x1, y1, c)` | Draw a line |
+| `cls([c])` | Clear screen to color c |
+| `pset(x, y, c)` | Set pixel |
+| `pget(x, y)` | Get pixel |
+| `line(x0, y0, x1, y1, c)` | Draw line |
 | `rect(x, y, w, h, c)` | Filled rectangle |
 | `rectb(x, y, w, h, c)` | Rectangle border |
 | `circ(cx, cy, r, c)` | Filled circle |
@@ -120,53 +169,89 @@ The Lua host API mirrors PICO-8's minimalist model. Define `_init()`, `_update()
 | `print(text, x, y, c)` | Print text (uppercase bitmap font) |
 | `color(c)` | Set default draw color |
 
-### Input
+### 16-bit+ Functions
 
 | Function | Description |
 |----------|-------------|
-| `btn([i])` | Button state — bitfield or single button |
-| `btnp(i)` | Button just-pressed (edge detection) |
+| `rgb(r, g, b, [a])` | Create color from components |
+| `lerp(a, b, t)` | Linear interpolation |
+| `clamp(v, lo, hi)` | Clamp value |
+| `dist(x1, y1, x2, y2)` | Distance between points |
+| `atan2(dy, dx)` | Arctangent (angle between points) |
 
-### Audio
-
-| Function | Description |
-|----------|-------------|
-| `sfx(n)` | Play sound effect n |
-| `music(n)` | Play music pattern n |
-
-### Utility
+### 32-bit+ Functions
 
 | Function | Description |
 |----------|-------------|
+| `tri(x0,y0,x1,y1,x2,y2,c)` | Filled triangle |
+| `trib(x0,y0,x1,y1,x2,y2,c)` | Triangle outline |
+| `alpha(a)` | Set global alpha for blending |
+
+### 64-bit Functions
+
+| Function | Description |
+|----------|-------------|
+| `camera(x, y)` | Set viewport offset |
+
+### Input, Audio, Utility
+
+| Function | Description |
+|----------|-------------|
+| `btn([i])` | Button state (bitfield or single) |
+| `btnp(i)` | Button just-pressed (edge detect) |
+| `sfx(n)` | Play sound effect |
+| `music(n)` | Play music pattern |
+| `screen_w()` | Display width (target-dependent) |
+| `screen_h()` | Display height (target-dependent) |
+| `bit()` | Current target bit level |
 | `flr(x)` | Floor |
-| `rnd([n])` | Random float (no arg) or int 1–n |
-| `time()` | Seconds since cartridge started |
-| `screen_w()` / `screen_h()` | Display dimensions (always 128) |
-| `stat(n)` | Read system stats |
+| `rnd([n])` | Random |
+| `time()` | Seconds since cart start |
+| `savegame(slot)` | Save state (1-3) |
+| `loadgame(slot)` | Load state |
+| `stat(n)` | Profiler stats |
 
 ---
 
-## Example Cartridge
+## Example: 64-bit Cartridge
 
 ```fennel
-; @name Pulse World
+; @name Starfield HD
 ; @author creator
-; @version 1.0.0
+; @bit 64
+; @genre demo
 
+(var stars [])
 (var t 0)
 
 (fn _init []
-  (cls 0))
+  (cls 0)
+  (set stars [])
+  (for [i 1 200]
+    (table.insert stars {
+      :x (rnd 1280)
+      :y (rnd 720)
+      :z (+ 1 (rnd 5))
+    })))
 
 (fn _update []
-  (set t (+ t 0.02)))
+  (set t (+ t 0.016))
+  (each [_ s (ipairs stars)]
+    (set s.y (+ s.y s.z))
+    (when (> s.y 720)
+      (set s.y 0)
+      (set s.x (rnd 1280)))))
 
 (fn _draw []
-  (cls 0)
-  (var r (+ 20 (* 10 (math.sin t))))
-  (circ 64 64 r 12)
-  (circb 64 64 (+ r 5) 15)
-  (print "HELLO" 50 100 15))
+  (cls (rgb 5 5 15))
+  (each [_ s (ipairs stars)]
+    (var brightness (rgb 100 100 100))
+    (when (> s.z 3)
+      (set brightness (rgb 255 255 200)))
+    (when (> s.z 4)
+      (set brightness (rgb 200 220 255)))
+    (pset (flr s.x) (flr s.y) brightness))
+  (print "64-BIT MODE" 10 10 15))
 ```
 
 ---
@@ -174,38 +259,39 @@ The Lua host API mirrors PICO-8's minimalist model. Define `_init()`, `_update()
 ## Project Structure
 
 ```
-api/                  serverless functions
-  create-checkout-session.ts   Stripe checkout for creator passes
-  generate.ts                  Cerebras AI cartridge generation
-
 src/
-  kernel/            The fantasy console core
-    kernel.ts        Orchestrator — owns subsystems, drives frame loop
-    vm.ts            Lua VM wrapper (fengari-web)
-    cartridge.ts     Fennel compilation, cartridge lifecycle
-    framebuffer.ts   128×128 indexed-color pixel buffer
-    palette.ts       16-color palette management
-    audio.ts         Web Audio API sound engine
-    input.ts         Keyboard input state tracking
-    profiler.ts      FPS, frame time, pixel coverage telemetry
-    host-api.ts      Lua host function implementations
-    types.ts         Shared constants and types
+  kernel/              The adaptive fantasy console core
+    bit-targets.ts     Bit target definitions (8/12/16/32/64)
+    kernel.ts          Orchestrator — owns subsystems, adapts to target
+    vm.ts              Lua VM wrapper (fengari-web)
+    cartridge.ts       Fennel compilation, cartridge lifecycle
+    cartridge-builder.ts  Sophisticated cartridge builder
+    framebuffer.ts     Adaptive framebuffer (indexed + direct color)
+    palette.ts         Adaptive palette (16/256/direct color)
+    audio.ts           Adaptive audio engine (4-16 channels)
+    input.ts           Keyboard input
+    host-api.ts        Lua host functions (target-adaptive)
+    profiler.ts        FPS, frame time, pixel coverage telemetry
+    generator.ts       Procedural cartridge synthesis
+    png-cart.ts        PNG steganography (multi-bit)
+    types.ts           Shared types
+    index.ts           Public exports
 
-  crt/               WebGL CRT post-processing renderer
-    crt.ts           Scanlines, curvature, vignette, chromatic aberration
+  crt/                 WebGL CRT post-processing renderer
+    renderer.ts        Adaptive CRT shader (any resolution)
 
-  ui/                User interface
-    main.ts          App entry point, tab routing
-    studio.ts        Code editor, run/stop/share controls
-    gallery.ts       Cartridge browser and library
-    marketplace.ts   Cartridge storefront
-    cartridges.ts    Built-in example cartridges
-    styles.css       All UI styling
+  ui/                  User interface
+    main.ts            App entry, tab routing, bit target selector
+    studio.ts          Code editor, run/stop/share controls
+    gallery.ts         Cartridge browser and library
+    marketplace.ts     Cartridge storefront
+    cartridges.ts      Built-in example cartridges
+    styles.css         All UI styling
 
-  project/           .bwproj bundle format
-    bundle.ts        Save/load project archives
+  project/             .bwproj bundle format
+    project.ts         Save/load project archives
 
-tests/               vitest test suites
+tests/                 vitest test suites (102 tests)
 ```
 
 ---
@@ -217,7 +303,7 @@ tests/               vitest test suites
 | **Language** | Fennel → Lua (compiled in-browser) |
 | **Runtime** | Fengari (pure-JS Lua 5.3 interpreter) |
 | **Graphics** | WebGL CRT shader + 2D canvas framebuffer |
-| **Audio** | Web Audio API |
+| **Audio** | Web Audio API (4-16 channels) |
 | **Frontend** | TypeScript + Vite |
 | **Payments** | Stripe (serverless checkout) |
 | **AI** | Cerebras (optional cartridge generation) |
@@ -249,4 +335,4 @@ Private — all rights reserved.
 
 ---
 
-*BitWeaver — tiny worlds, made tangible.*
+*BitWeaver — five machines, one API, infinite tiny worlds.*

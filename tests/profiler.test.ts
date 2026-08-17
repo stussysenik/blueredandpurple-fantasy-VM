@@ -1,10 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { Profiler } from "../src/kernel/profiler.js";
 import { Framebuffer } from "../src/kernel/framebuffer.js";
+import { Palette } from "../src/kernel/palette.js";
 import { LuaVM } from "../src/kernel/vm.js";
 import { registerHostAPI } from "../src/kernel/host-api.js";
 import { AudioEngine } from "../src/kernel/audio.js";
 import { InputState } from "../src/kernel/input.js";
+import { getBitTarget } from "../src/kernel/bit-targets.js";
 
 /**
  * A minimal mock of InputState that doesn't need a real DOM window.
@@ -130,8 +132,10 @@ describe("Profiler", () => {
 });
 
 describe("Framebuffer profiler callbacks", () => {
+  const target = getBitTarget(12);
+
   it("fires setPixelWriteCallback on pset", () => {
-    const fb = new Framebuffer();
+    const fb = new Framebuffer(target);
     const written: number[] = [];
     fb.setPixelWriteCallback((idx) => written.push(idx));
 
@@ -141,7 +145,7 @@ describe("Framebuffer profiler callbacks", () => {
   });
 
   it("does not fire callback for out-of-bounds pset", () => {
-    const fb = new Framebuffer();
+    const fb = new Framebuffer(target);
     const written: number[] = [];
     fb.setPixelWriteCallback((idx) => written.push(idx));
 
@@ -151,7 +155,7 @@ describe("Framebuffer profiler callbacks", () => {
   });
 
   it("fires setBatchWriteCallback on cls", () => {
-    const fb = new Framebuffer();
+    const fb = new Framebuffer(target);
     const batches: number[] = [];
     fb.setBatchWriteCallback((count) => batches.push(count));
 
@@ -161,7 +165,7 @@ describe("Framebuffer profiler callbacks", () => {
   });
 
   it("fires batch callback from hline (via circ)", () => {
-    const fb = new Framebuffer();
+    const fb = new Framebuffer(target);
     let totalBatch = 0;
     fb.setBatchWriteCallback((count) => { totalBatch += count; });
 
@@ -171,7 +175,7 @@ describe("Framebuffer profiler callbacks", () => {
   });
 
   it("disables callbacks when set to null", () => {
-    const fb = new Framebuffer();
+    const fb = new Framebuffer(target);
     const written: number[] = [];
     fb.setPixelWriteCallback((idx) => written.push(idx));
     fb.pset(1, 1, 3);
@@ -190,13 +194,16 @@ describe("Profiler host API (stat)", () => {
   let input: MockInput;
   let profiler: Profiler;
 
+  const target = getBitTarget(12);
+
   beforeEach(() => {
     vm = new LuaVM(true);
-    fb = new Framebuffer();
+    fb = new Framebuffer(target);
     audio = new AudioEngine();
     input = new MockInput();
     profiler = new Profiler();
-    registerHostAPI(vm, fb, audio, input as unknown as InputState, profiler);
+    const palette = new Palette(target);
+    registerHostAPI(vm, fb, palette, audio, input as unknown as InputState, profiler, target);
 
     // Wire profiler to framebuffer.
     fb.setPixelWriteCallback((index) => profiler.recordPixelWrite(index));
@@ -260,8 +267,9 @@ describe("Profiler host API (stat)", () => {
 
   it("without profiler, stat is not registered", () => {
     const vm2 = new LuaVM(true);
-    const fb2 = new Framebuffer();
-    registerHostAPI(vm2, fb2, audio, input as unknown as InputState);
+    const fb2 = new Framebuffer(getBitTarget(12));
+    const pal2 = new Palette(getBitTarget(12));
+    registerHostAPI(vm2, fb2, pal2, audio, input as unknown as InputState, undefined, getBitTarget(12));
     expect(vm2.hasFunction("stat")).toBe(false);
     vm2.dispose();
   });

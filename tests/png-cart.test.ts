@@ -9,7 +9,7 @@ describe("CartridgePNG Steganography", () => {
     const pixels = new Uint8ClampedArray(cardW * cardH * 4);
     pixels.fill(255);
 
-    const testPayload = "BW12:cyber-game:author99:(fn _draw [] (cls 0))";
+    const testPayload = "BWVM:cyber-game:author99:(fn _draw [] (cls 0))";
     (CartridgePNG as any).embedData(pixels, testPayload);
 
     const extracted = (CartridgePNG as any).extractData(pixels);

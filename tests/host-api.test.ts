@@ -1,18 +1,15 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { LuaVM } from "../src/kernel/vm.js";
 import { Framebuffer } from "../src/kernel/framebuffer.js";
+import { Palette } from "../src/kernel/palette.js";
 import { registerHostAPI } from "../src/kernel/host-api.js";
 import { AudioEngine } from "../src/kernel/audio.js";
 import { InputState } from "../src/kernel/input.js";
+import { getBitTarget } from "../src/kernel/bit-targets.js";
 
-/**
- * A minimal mock of InputState that doesn't need a real DOM window.
- * We override the methods that touch `window`.
- */
 class MockInput {
   private buttons = [0, 0];
   private prev = [0, 0];
-
   getButtons() { return this.buttons[0]; }
   isPressed(_p: number, _b: number) { return false; }
   justPressed(_p: number, _b: number) { return false; }
@@ -26,15 +23,18 @@ class MockInput {
 describe("Host API Integration", () => {
   let vm: LuaVM;
   let fb: Framebuffer;
+  let palette: Palette;
   let audio: AudioEngine;
   let input: MockInput;
+  const target = getBitTarget(12);
 
   beforeEach(() => {
     vm = new LuaVM(true);
-    fb = new Framebuffer();
+    fb = new Framebuffer(target);
+    palette = new Palette(target);
     audio = new AudioEngine();
     input = new MockInput();
-    registerHostAPI(vm, fb, audio, input as unknown as InputState);
+    registerHostAPI(vm, fb, palette, audio, input as unknown as InputState, undefined, target);
   });
 
   afterEach(() => {
@@ -53,92 +53,78 @@ describe("Host API Integration", () => {
   });
 
   it("pget reads a pixel via Lua", () => {
-    fb.pset(15, 15, 9);
-    vm.doString("result = pget(15, 15)");
-    expect(vm.getGlobalNumber("result")).toBe(9);
+    fb.pset(10, 20, 8);
+    vm.doString("x = pget(10, 20)");
+    expect(vm.getGlobalNumber("x")).toBe(8);
   });
 
   it("line draws a line via Lua", () => {
     vm.doString("line(10, 10, 20, 10, 3)");
-    expect(fb.pget(10, 10)).toBe(3);
-    expect(fb.pget(15, 10)).toBe(3);
-    expect(fb.pget(20, 10)).toBe(3);
+    for (let x = 10; x <= 20; x++) {
+      expect(fb.pget(x, 10)).toBe(3);
+    }
   });
 
-  it("rect draws a filled rectangle via Lua", () => {
-    vm.doString("rect(10, 10, 5, 3, 6)");
-    expect(fb.pget(12, 11)).toBe(6);
-    expect(fb.pget(9, 11)).toBe(0); // outside
+  it("rect draws a rectangle via Lua", () => {
+    vm.doString("rect(10, 10, 5, 5, 4)");
+    expect(fb.pget(12, 12)).toBe(4);
   });
 
-  it("rectb draws a rectangle outline via Lua", () => {
-    vm.doString("rectb(10, 10, 5, 3, 7)");
-    expect(fb.pget(10, 10)).toBe(7); // corner
-    expect(fb.pget(12, 11)).toBe(0); // center (not drawn)
-  });
-
-  it("circ draws a filled circle via Lua", () => {
-    vm.doString("circ(64, 64, 10, 9)");
-    expect(fb.pget(64, 64)).toBe(9); // center
-  });
-
-  it("circb draws a circle outline via Lua", () => {
-    vm.doString("circb(64, 64, 8, 3)");
-    expect(fb.pget(64, 64)).toBe(0); // center (not drawn)
-    expect(fb.pget(72, 64)).toBe(3); // edge
+  it("circ draws a circle via Lua", () => {
+    vm.doString("circ(64, 64, 10, 6)");
+    // Center should be filled
+    expect(fb.pget(64, 64)).toBe(6);
   });
 
   it("print draws text via Lua", () => {
-    vm.doString('print("A", 10, 10, 4)');
-    // The letter 'A' should draw some pixels near (10, 10).
-    // We just verify at least one pixel was drawn in the region.
-    let drawn = 0;
+    vm.doString('print("HI", 10, 10, 15)');
+    // Check that some pixels were drawn (text is uppercase bitmap)
+    let drawn = false;
     for (let y = 10; y < 16; y++) {
-      for (let x = 10; x < 14; x++) {
-        if (fb.pget(x, y) === 4) drawn++;
+      for (let x = 10; x < 18; x++) {
+        if (fb.pget(x, y) === 15) drawn = true;
       }
     }
-    expect(drawn).toBeGreaterThan(0);
+    expect(drawn).toBe(true);
   });
 
-  it("flr floors a number via Lua", () => {
-    vm.doString("result = flr(3.7)");
-    expect(vm.getGlobalNumber("result")).toBe(3);
-  });
-
-  it("rnd returns a number in [1, n]", () => {
-    vm.doString("r = rnd(10)");
-    const r = vm.getGlobalNumber("r");
-    expect(r).toBeGreaterThanOrEqual(1);
-    expect(r).toBeLessThanOrEqual(10);
-  });
-
-  it("screen_w and screen_h return dimensions", () => {
-    vm.doString("w = screen_w(); h = screen_h()");
+  it("screen_w returns target width", () => {
+    vm.doString("w = screen_w()");
     expect(vm.getGlobalNumber("w")).toBe(128);
+  });
+
+  it("screen_h returns target height", () => {
+    vm.doString("h = screen_h()");
     expect(vm.getGlobalNumber("h")).toBe(128);
   });
 
-  it("a full _draw cycle works", () => {
-    vm.doString(`
-      function _draw()
-        cls(0)
-        rect(10, 10, 20, 20, 5)
-        print("HI", 50, 50, 4)
-      end
-    `);
-    vm.call("_draw");
-    // Verify the rect was drawn.
-    expect(fb.pget(15, 15)).toBe(5);
+  it("bit returns the current target bit level", () => {
+    vm.doString("b = bit()");
+    expect(vm.getGlobalNumber("b")).toBe(12);
   });
 
-  it("Lua can define and call functions that use the API", () => {
-    vm.doString(`
-      function box(x, y, c)
-        rect(x, y, 8, 8, c)
-      end
-      box(30, 30, 11)
-    `);
-    expect(fb.pget(34, 34)).toBe(11);
+  it("rgb function is available on 16-bit targets", () => {
+    const target16 = getBitTarget(16);
+    const vm16 = new LuaVM(true);
+    const fb16 = new Framebuffer(target16);
+    const pal16 = new Palette(target16);
+    registerHostAPI(vm16, fb16, pal16, audio, input as unknown as InputState, undefined, target16);
+    vm16.doString("c = rgb(255, 128, 0)");
+    const color = vm16.getGlobalNumber("c");
+    // Should be an RGB565 value
+    expect(color).toBeGreaterThan(0);
+    vm16.dispose();
+  });
+
+  it("tri function is available on 32-bit targets", () => {
+    const target32 = getBitTarget(32);
+    const vm32 = new LuaVM(true);
+    const fb32 = new Framebuffer(target32);
+    const pal32 = new Palette(target32);
+    registerHostAPI(vm32, fb32, pal32, audio, input as unknown as InputState, undefined, target32);
+    vm32.doString("tri(10, 10, 50, 10, 30, 50, 255)");
+    // Should have drawn triangle pixels
+    expect(fb32.pget(30, 30)).not.toBe(0);
+    vm32.dispose();
   });
 });

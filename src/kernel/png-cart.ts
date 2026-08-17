@@ -9,8 +9,10 @@
 
 import { SCREEN_W, SCREEN_H } from "./types.js";
 import { SWEETIE_16 } from "./palette.js";
+import { rgb565ToRGBA } from "./bit-targets.js";
+import type { BitTarget } from "./bit-targets.js";
 
-const HEADER_MAGIC = "BW12"; // BitWeaver 12-bit Magic signature
+const HEADER_MAGIC = "BWVM"; // BitWeaver Virtual Machine Magic signature
 
 export class CartridgePNG {
   /**
@@ -18,10 +20,11 @@ export class CartridgePNG {
    * code embedded into the image's pixel channels.
    */
   static exportCard(
-    framebuffer: Uint8Array,
+    framebuffer: Uint8Array | Uint16Array | Uint32Array,
     name: string,
     author: string,
-    source: string
+    source: string,
+    target?: BitTarget,
   ): HTMLCanvasElement {
     const cardW = 160;
     const cardH = 205;
@@ -44,19 +47,48 @@ export class CartridgePNG {
     ctx.fillRect(16, 12, cardW - 32, 6);
     ctx.fillRect(16, 22, cardW - 32, 4);
 
-    // 2. Draw Screen Thumbnail (128x128 in the center)
+    // 2. Draw Screen Thumbnail (native resolution, scaled to 128x128)
     const thumbX = 16;
     const thumbY = 36;
     const thumbSize = 128;
     const imgData = ctx.createImageData(thumbSize, thumbSize);
-    for (let y = 0; y < SCREEN_H; y++) {
-      for (let x = 0; x < SCREEN_W; x++) {
-        const palIdx = framebuffer[y * SCREEN_W + x] & 0x0f;
-        const color = SWEETIE_16[palIdx];
-        const offset = (y * SCREEN_W + x) * 4;
-        imgData.data[offset] = (color >> 16) & 0xff;
-        imgData.data[offset + 1] = (color >> 8) & 0xff;
-        imgData.data[offset + 2] = color & 0xff;
+    const fbW = target?.width ?? SCREEN_W;
+    const fbH = target?.height ?? SCREEN_H;
+    
+    for (let y = 0; y < thumbSize; y++) {
+      for (let x = 0; x < thumbSize; x++) {
+        // Map thumbnail pixel to framebuffer pixel
+        const fbX = Math.floor(x * fbW / thumbSize);
+        const fbY = Math.floor(y * fbH / thumbSize);
+        const fbIdx = fbY * fbW + fbX;
+        
+        let r = 0, g = 0, b = 0;
+        
+        if (framebuffer instanceof Uint8Array) {
+          // Indexed color — use Sweetie-16 palette
+          const palIdx = framebuffer[fbIdx] & 0x0f;
+          const color = SWEETIE_16[palIdx];
+          r = (color >> 16) & 0xff;
+          g = (color >> 8) & 0xff;
+          b = color & 0xff;
+        } else if (framebuffer instanceof Uint16Array) {
+          // RGB565 direct color
+          const color = rgb565ToRGBA(framebuffer[fbIdx]);
+          r = color & 0xff;
+          g = (color >> 8) & 0xff;
+          b = (color >> 16) & 0xff;
+        } else if (framebuffer instanceof Uint32Array) {
+          // RGBA direct color
+          const color = framebuffer[fbIdx];
+          r = color & 0xff;
+          g = (color >> 8) & 0xff;
+          b = (color >> 16) & 0xff;
+        }
+        
+        const offset = (y * thumbSize + x) * 4;
+        imgData.data[offset] = r;
+        imgData.data[offset + 1] = g;
+        imgData.data[offset + 2] = b;
         imgData.data[offset + 3] = 255;
       }
     }
@@ -78,7 +110,7 @@ export class CartridgePNG {
 
     ctx.fillStyle = "#a7f070";
     ctx.font = "7px monospace";
-    ctx.fillText("BITWEAVER-12", 92, 198);
+    ctx.fillText(target ? `BITWEAVER-${target.id}` : "BITWEAVER-VM", 92, 198);
 
     // 4. Steganographically embed the source into the canvas pixels
     const fullImg = ctx.getImageData(0, 0, cardW, cardH);
