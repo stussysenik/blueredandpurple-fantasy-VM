@@ -217,6 +217,9 @@ export class CartridgeRunner {
     // Execute the compiled Lua to define the cartridge's functions.
     this.vm.doString(luaSource);
 
+    // Expose the cartridge name as a global for save/load keying.
+    this.vm.setGlobalString("_cartridgeName", this.meta.name);
+
     // Check which callbacks the cartridge defines.
     this.hasUpdate = this.vm.hasFunction("_update");
     this.hasDraw = this.vm.hasFunction("_draw");
@@ -260,6 +263,27 @@ export class CartridgeRunner {
   /** Check if the cartridge is running. */
   isRunning(): boolean {
     return this.running;
+  }
+
+  /**
+   * Trigger the cartridge's savegame host function.
+   * Slot is an integer 1-3.
+   */
+  saveState(slot: number): void {
+    if (this.vm.hasFunction("savegame")) {
+      this.vm.call("savegame", slot);
+    }
+  }
+
+  /**
+   * Trigger the cartridge's loadgame host function.
+   * Returns true if a save was found and loaded.
+   */
+  loadState(slot: number): boolean {
+    if (this.vm.hasFunction("loadgame")) {
+      return this.vm.call("loadgame", slot) === 1;
+    }
+    return false;
   }
 
   /** Dispose the cartridge's VM. */

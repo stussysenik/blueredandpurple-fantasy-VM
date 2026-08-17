@@ -211,6 +211,43 @@ export function registerHostAPI(
     return 1;
   }));
 
+  // ── Save / Load ─────────────────────────────────────────────────
+
+  vm.register("savegame", wrap((L) => {
+    // savegame(slot) — serialize cartridge state to localStorage.
+    // slot is an integer 1-3. State is keyed by cartridge name.
+    const slot = lua_tointeger(L, 1);
+    const cartName = vm.getGlobalString("_cartridgeName") ?? "unknown";
+    const key = `bitweaver:save:${cartName}:${slot}`;
+    try {
+      const data = vm.serializeState();
+      localStorage.setItem(key, data);
+    } catch {
+      // Serialization failure — silently ignore (cartridge continues).
+    }
+    return 0;
+  }));
+
+  vm.register("loadgame", wrap((L) => {
+    // loadgame(slot) — restore cartridge state from localStorage.
+    // Returns 1 if a save was found and loaded, 0 otherwise.
+    const slot = lua_tointeger(L, 1);
+    const cartName = vm.getGlobalString("_cartridgeName") ?? "unknown";
+    const key = `bitweaver:save:${cartName}:${slot}`;
+    try {
+      const data = localStorage.getItem(key);
+      if (data) {
+        vm.deserializeState(data);
+        lua.lua_pushinteger(L, 1);
+        return 1;
+      }
+    } catch {
+      // Deserialization failure — treat as no save found.
+    }
+    lua.lua_pushinteger(L, 0);
+    return 1;
+  }));
+
   // ── Profiler Stats ──────────────────────────────────────────────
   // Exposes profiler metrics to Lua cartridges so they can display
   // their own performance stats. Only registered when a profiler is present.

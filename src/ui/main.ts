@@ -32,6 +32,9 @@ const btnExample = document.getElementById("btn-example") as HTMLButtonElement;
 const btnStats = document.getElementById("btn-stats") as HTMLButtonElement;
 const btnCrt = document.getElementById("btn-crt") as HTMLButtonElement;
 const btnMute = document.getElementById("btn-mute") as HTMLButtonElement;
+const btnSave = document.getElementById("btn-save") as HTMLButtonElement;
+const btnLoad = document.getElementById("btn-load") as HTMLButtonElement;
+const saveSlotSelector = document.getElementById("save-slot") as HTMLSelectElement;
 const btnExportPng = document.getElementById("btn-export-png") as HTMLButtonElement;
 const btnImportPng = document.getElementById("btn-import-png") as HTMLButtonElement;
 const fileInput = document.getElementById("file-input") as HTMLInputElement;
@@ -211,6 +214,30 @@ function stop(): void {
   setStatus("halted", "");
   btnRun.classList.remove("bw-btn-active");
   btnStop.classList.add("bw-btn-active");
+}
+
+function getSaveSlot(): number {
+  return saveSlotSelector ? parseInt(saveSlotSelector.value, 10) || 1 : 1;
+}
+
+function saveState(): void {
+  if (!kernel.hasCartridge()) {
+    showToast("Load a cartridge first.", true);
+    return;
+  }
+  const slot = getSaveSlot();
+  kernel.saveState(slot);
+  showToast(`Saved to slot ${slot} 💾`);
+}
+
+function loadState(): void {
+  if (!kernel.hasCartridge()) {
+    showToast("Load a cartridge first.", true);
+    return;
+  }
+  const slot = getSaveSlot();
+  const ok = kernel.loadState(slot);
+  showToast(ok ? `Loaded from slot ${slot} ✓` : `No save in slot ${slot}`, !ok);
 }
 
 // ── Sharing, PNG Steganography & Generator ────────────────────────
@@ -617,6 +644,9 @@ function resizeCanvas(): void {
 btnRun.addEventListener("click", run);
 btnStop.addEventListener("click", stop);
 
+if (btnSave) btnSave.addEventListener("click", saveState);
+if (btnLoad) btnLoad.addEventListener("click", loadState);
+
 btnExample.addEventListener("click", () => {
   const current = editor.value;
   const idx = CARTRIDGES.findIndex((c) => c.source === current);
@@ -698,6 +728,16 @@ canvas.addEventListener("drop", (e) => {
 });
 
 window.addEventListener("resize", resizeCanvas);
+
+window.addEventListener("keydown", (e) => {
+  if (e.key === "F5") {
+    e.preventDefault();
+    saveState();
+  } else if (e.key === "F9") {
+    e.preventDefault();
+    loadState();
+  }
+});
 
 // ── Boot ──────────────────────────────────────────────────────────
 

@@ -49,7 +49,7 @@ export default async function handler(
   }
 
   const stripeKey = process.env.STRIPE_SECRET_KEY;
-  const origin = req.headers.referer || "http://localhost:5173";
+  const origin = req.headers.referer || "http://localhost:5273";
 
   // If real Stripe key is configured:
   if (stripeKey && !stripeKey.includes("placeholder")) {

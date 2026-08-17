@@ -188,6 +188,22 @@ export class BitWeaverKernel {
     return this.cartridge?.isRunning() ?? false;
   }
 
+  /**
+   * Save the current cartridge's state to a slot (1-3).
+   * Delegates to the cartridge's savegame host function.
+   */
+  saveState(slot: number): void {
+    this.cartridge?.saveState(slot);
+  }
+
+  /**
+   * Load the current cartridge's state from a slot (1-3).
+   * Returns true if a save was found and loaded.
+   */
+  loadState(slot: number): boolean {
+    return this.cartridge?.loadState(slot) ?? false;
+  }
+
   /** Dispose the kernel and all subsystems. */
   dispose(): void {
     this.cartridge?.dispose();

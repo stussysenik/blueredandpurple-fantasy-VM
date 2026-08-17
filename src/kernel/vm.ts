@@ -24,8 +24,35 @@ import {
 /** Opaque handle to a Lua state. */
 type LuaState = unknown;
 
+/**
+ * fengari-web's published types omit many C-API functions that exist at runtime
+ * (lua_gettop, lua_absindex, lua_createtable, lua_rawseti, lua_settable, etc.).
+ * This alias lets us call them without repeating `as any` everywhere.
+ */
+const luaApi = lua as any;
+
 /** A host function callable from Lua. Returns number of return values. */
 export type HostFunction = (L: LuaState) => number;
+
+/**
+ * Globals that belong to the kernel or Lua standard libraries — not cartridge state.
+ * These are excluded from serialization so save/load only captures user game data.
+ */
+const HOST_GLOBALS = new Set([
+  // Lua standard libs
+  "string", "table", "math", "io", "os", "debug", "coroutine",
+  "package", "utf8", "bit",
+  // Host API functions
+  "cls", "pset", "pget", "line", "rect", "rectb", "circ", "circb",
+  "print", "color", "btn", "btnp", "sfx", "music",
+  "screen_w", "screen_h", "flr", "rnd", "time", "stat",
+  "savegame", "loadgame",
+  // Lua builtins
+  "type", "pairs", "ipairs", "tostring", "tonumber",
+  "error", "pcall", "xpcall", "select", "unpack", "require",
+  "setmetatable", "getmetatable", "rawget", "rawset", "rawequal",
+  "collectgarbage", "_G", "_VERSION", "assert",
+]);
 
 /** Error thrown when Lua code fails to compile or run. */
 export class LuaError extends Error {
@@ -140,7 +167,20 @@ export class LuaVM {
     }
     const result = lua.lua_pcall(this.L as any, args.length, 1, 0);
     if (result !== 0) {
-      const msg = to_jsstring(lua.lua_tostring(this.L as any, -1));
+      const tp = lua.lua_type(this.L as any, -1);
+      let msg: string | null = null;
+      if (tp === 4) {
+        const ptr = lua.lua_tostring(this.L as any, -1);
+        if (ptr) msg = to_jsstring(ptr);
+      } else if (tp >= 0) {
+        const L = this.L as any;
+        luaApi.lua_getglobal(L, to_luastring("tostring"));
+        luaApi.lua_pushvalue(L, -2);
+        luaApi.lua_pcall(L, 1, 1, 0);
+        const strPtr = lua.lua_tostring(this.L as any, -1);
+        if (strPtr) msg = to_jsstring(strPtr);
+        lua.lua_settop(this.L as any, -2);
+      }
       lua.lua_settop(this.L as any, -2);
       throw new LuaError(msg ?? `error calling '${name}'`, "runtime");
     }
@@ -166,9 +206,10 @@ export class LuaVM {
   getGlobalString(name: string): string {
     this.checkAlive();
     lua.lua_getglobal(this.L as any, to_luastring(name));
-    const val = to_jsstring(lua.lua_tostring(this.L as any, -1));
+    const ptr = lua.lua_tostring(this.L as any, -1);
+    const val = ptr ? (to_jsstring(ptr) ?? "") : "";
     lua.lua_settop(this.L as any, -2);
-    return val ?? "";
+    return val;
   }
 
   /**
@@ -180,6 +221,130 @@ export class LuaVM {
     const t = lua.lua_type(this.L as any, -1);
     lua.lua_settop(this.L as any, -2);
     return t === 6; // LUA_TFUNCTION = 6 in fengari
+  }
+
+  // ── State Serialization ──────────────────────────────────────────
+
+  /**
+   * Serialize all cartridge-owned globals to a JSON string.
+   * Skips functions, nil, kernel internals (underscore-prefixed),
+   * and host API globals. Tables are serialized recursively up to
+   * a depth limit to prevent infinite loops from cyclic references.
+   */
+  serializeState(): string {
+    this.checkAlive();
+    const obj: Record<string, unknown> = {};
+    const L = this.L;
+
+    luaApi.lua_getglobal(L, to_luastring("_G"));
+    const tableIdx = luaApi.lua_gettop(L);
+
+    luaApi.lua_pushnil(L);
+    while (luaApi.lua_next(L, tableIdx) !== 0) {
+      // key at -2, value at -1
+      const key = this.keyToString(L, -2);
+      if (key !== undefined && !key.startsWith("_") && !HOST_GLOBALS.has(key)) {
+        const val = this.luaToJS(L, -1, 0);
+        if (val !== undefined) {
+          obj[key] = val;
+        }
+      }
+      luaApi.lua_settop(L, -2); // pop value, keep key for next
+    }
+    luaApi.lua_settop(L, tableIdx - 1); // pop _G table
+
+    return JSON.stringify(obj);
+  }
+
+  /**
+   * Restore cartridge globals from a JSON string produced by serializeState().
+   * Each key in the object is set as a global Lua variable.
+   */
+  deserializeState(json: string): void {
+    this.checkAlive();
+    const obj = JSON.parse(json) as Record<string, unknown>;
+    const L = this.L;
+    for (const [key, value] of Object.entries(obj)) {
+      this.pushJS(L, value);
+      luaApi.lua_setglobal(L, to_luastring(key));
+    }
+  }
+
+  // ── Private helpers ───────────────────────────────────────────────
+
+  /** Convert a Lua stack value at idx to a JS value. Returns undefined for unsupported types. */
+  private luaToJS(L: unknown, idx: number, depth: number): unknown {
+    if (depth > 8) return undefined;
+    switch (luaApi.lua_type(L, idx)) {
+      case 0: return undefined; // LUA_TNIL
+      case 1: return luaApi.lua_toboolean(L, idx) === 1; // LUA_TBOOLEAN
+      case 3: return luaApi.lua_tonumber(L, idx); // LUA_TNUMBER
+      case 4: return to_jsstring(luaApi.lua_tostring(L, idx)) ?? ""; // LUA_TSTRING
+      case 5: { // LUA_TTABLE
+        const absIdx = luaApi.lua_absindex(L, idx);
+        const obj: Record<string, unknown> = {};
+        let arrayLen = 0;
+        let isArray = true;
+
+        luaApi.lua_pushnil(L);
+        while (luaApi.lua_next(L, absIdx) !== 0) {
+          const key = this.keyToString(L, -2);
+          if (key !== undefined) {
+            const val = this.luaToJS(L, -1, depth + 1);
+            if (val !== undefined) {
+              obj[key] = val;
+              if (/^\d+$/.test(key) && Number(key) === arrayLen + 1) {
+                arrayLen++;
+              } else {
+                isArray = false;
+              }
+            }
+          }
+          luaApi.lua_settop(L, -2); // pop value
+        }
+        return isArray && arrayLen > 0 ? Object.values(obj) : obj;
+      }
+      default: return undefined; // functions, userdata, threads
+    }
+  }
+
+  /** Push a JS value onto the Lua stack. */
+  private pushJS(L: unknown, value: unknown): void {
+    if (value === null || value === undefined) {
+      luaApi.lua_pushnil(L);
+    } else if (typeof value === "boolean") {
+      luaApi.lua_pushboolean(L, value ? 1 : 0);
+    } else if (typeof value === "number") {
+      luaApi.lua_pushnumber(L, value);
+    } else if (typeof value === "string") {
+      luaApi.lua_pushstring(L, to_luastring(value));
+    } else if (Array.isArray(value)) {
+      luaApi.lua_createtable(L, value.length, 0);
+      const tblIdx = luaApi.lua_gettop(L);
+      for (let i = 0; i < value.length; i++) {
+        this.pushJS(L, value[i]);
+        luaApi.lua_rawseti(L, tblIdx, i + 1);
+      }
+    } else if (typeof value === "object") {
+      const entries = Object.entries(value as Record<string, unknown>);
+      luaApi.lua_createtable(L, 0, entries.length);
+      const tblIdx = luaApi.lua_gettop(L);
+      for (const [k, v] of entries) {
+        luaApi.lua_pushstring(L, to_luastring(k));
+        this.pushJS(L, v);
+        luaApi.lua_settable(L, tblIdx);
+      }
+    } else {
+      luaApi.lua_pushnil(L);
+    }
+  }
+
+  /** Read a stack key as a string (handles both string and number keys). */
+  private keyToString(L: unknown, idx: number): string | undefined {
+    const t = luaApi.lua_type(L, idx);
+    if (t === 4) return to_jsstring(luaApi.lua_tostring(L, idx)) ?? undefined;
+    if (t === 3) return String(luaApi.lua_tonumber(L, idx));
+    return undefined;
   }
 
   /** Close the Lua state and free resources. */
