@@ -54,7 +54,7 @@ When loaded, the kernel reconfigures its framebuffer, palette, audio, and host A
 ## Features
 
 ### 🎮 Studio — Write, Run, Play
-Built-in Fennel editor with syntax highlighting, one-click run, and live reload. Write cartridges in Lisp, compile to Lua on the fly, run at 60fps with CRT post-processing.
+Built-in code editor with syntax highlighting, one-click run, and live reload. Write cartridges in **Fennel** (Lisp) or **raw Lua** — the kernel auto-detects the language. Compile to Lua on the fly (or skip compilation entirely for Lua), run at 60fps with CRT post-processing.
 
 ### 🎯 Bit Target Selector
 Choose your target before writing — or let the cartridge decide. The selector shows resolution, color depth, and available features for each target.
@@ -81,6 +81,9 @@ const shmup = fromTemplate("shmup", 64, "Space Warriors");
 ### ✨ Procedural Generator
 Synthesize complete, playable cartridges from seeds. Choose a genre — **plasma**, **starfield**, **rogue**, **automata**, **chiptune** — and get a unique cartridge you can immediately play and edit.
 
+### 🧠 NLP Prompt Distillation
+Type a plain-language game description — *"a frantic neon racer with explosions"* — and the built-in distiller extracts genre, difficulty, speed, density, bit target, and visual style. No external NLP libraries — pure pattern matching optimized for game vocabulary, fast enough to run on every keystroke.
+
 ### 🤖 AI Generation (Optional)
 Powered by Cerebras. Describe the game in plain language and get a playable first draft.
 
@@ -92,6 +95,12 @@ Share cartridges via URL. Browse, buy, and sell via Stripe.
 
 ### 📺 Adaptive CRT Shader
 A full WebGL CRT post-processing pipeline that adapts to any resolution — scanlines, curvature, vignette, chromatic aberration, phosphor glow.
+
+### 🎬 Boot Sequence
+Power-on animation that makes the frontend feel like starting a real game machine — kernel version, subsystem checks, and a blinking cursor.
+
+### 🎮 Controls Overlay
+On-screen display showing the current button mapping, with per-cartridge control hints from `@controls` metadata. Toggleable with the Keys button.
 
 ---
 
@@ -108,7 +117,7 @@ Open `http://localhost:5173` and start making.
 
 ```bash
 npm run build   # tsc --noEmit && vite build
-npm test        # vitest (102 tests)
+npm test        # vitest (134 tests)
 ```
 
 ---
@@ -126,6 +135,32 @@ npm test        # vitest (102 tests)
                                                      │ CRT Shader    │
                                                      │ (WebGL)       │
                                                      └──────────────┘
+```
+
+### Dual Language Support
+
+BitWeaver runs both **Fennel** (Lisp → Lua) and **raw Lua** cartridges. The kernel auto-detects the language:
+
+- **@lang lua** metadata tag forces Lua mode
+- **@lang fennel** forces Fennel mode
+- **Heuristic detection**: `(fn ...)`, `(let [...]`, `(var ...)` → Fennel; `function foo()`, `local function foo()` → Lua
+
+Raw Lua cartridges skip the Fennel compiler entirely — metadata is stripped and the code runs as-is in Fengari. Both language paths share the same host API, framebuffer, palette, and audio subsystems.
+
+```lua
+-- @lang lua
+-- @name neon-rush
+-- @author bitweaver
+-- @bit 64
+-- @genre racing
+-- @controls Arrow Keys + Z
+
+local t = 0
+local state = "title"
+
+function _init()
+  cls(0)
+end
 ```
 
 ### Kernel Adaptation
@@ -213,7 +248,45 @@ The process is fast enough to hot-swap cartridges without page reload.
 
 ---
 
-## Example: 64-bit Cartridge
+## Example: Raw Lua Cartridge
+
+```lua
+-- @lang lua
+-- @name neon-rush
+-- @author bitweaver
+-- @bit 64
+-- @genre racing
+-- @controls Arrow Keys + Z
+
+local t = 0
+local state = "title"
+local score = 0
+local player = { x = 640, y = 600 }
+
+function _init()
+  cls(0)
+  state = "title"
+end
+
+function _update()
+  t = t + 0.016
+  if state == "title" and btnp(4) == 1 then
+    state = "play"
+  end
+end
+
+function _draw()
+  cls(rgb(10, 12, 20))
+  if state == "title" then
+    print("NEON RUSH", 480, 300, rgb(255, 80, 120))
+    print("PRESS [Z] TO START", 430, 380, rgb(200, 200, 200))
+  end
+end
+```
+
+Raw Lua cartridges use `--` comment prefixes for metadata and run directly in Fengari without Fennel compilation.
+
+## Example: 64-bit Fennel Cartridge
 
 ```fennel
 ; @name Starfield HD
@@ -273,6 +346,7 @@ src/
     host-api.ts        Lua host functions (target-adaptive)
     profiler.ts        FPS, frame time, pixel coverage telemetry
     generator.ts       Procedural cartridge synthesis
+    prompt-distill.ts  NLP prompt distillation (English → game parameters)
     png-cart.ts        PNG steganography (multi-bit)
     types.ts           Shared types
     index.ts           Public exports
@@ -285,13 +359,13 @@ src/
     studio.ts          Code editor, run/stop/share controls
     gallery.ts         Cartridge browser and library
     marketplace.ts     Cartridge storefront
-    cartridges.ts      Built-in example cartridges
-    styles.css         All UI styling
+    cartridges.ts      Built-in example cartridges (including Lua)
+    styles.css         All UI styling, controls overlay, boot sequence
 
   project/             .bwproj bundle format
     project.ts         Save/load project archives
 
-tests/                 vitest test suites (102 tests)
+tests/                 vitest test suites (134 tests)
 ```
 
 ---
@@ -336,3 +410,5 @@ Private — all rights reserved.
 ---
 
 *BitWeaver — five machines, one API, infinite tiny worlds.*
+
+

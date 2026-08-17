@@ -969,4 +969,524 @@ export const CARTRIDGES: ExampleCartridge[] = [
     (show-title)))
 `,
   },
+
+  // ── 9. NEON RUSH (64-bit Score-Attack Arcade) ─────────────────
+  {
+    meta: {
+      name: "neon-rush",
+      author: "bitweaver",
+      version: "1.0.0",
+      description: "64-bit score-attack racer. Dodge traffic, grab boost, survive 90 seconds per level. Lua-powered.",
+    },
+    source: `-- @lang lua
+-- @name neon-rush
+-- @author bitweaver
+-- @version 1.0.0
+-- @bit 64
+-- @genre racing
+-- @description 64-bit score-attack lane racer. Dodge traffic, grab boost, survive!
+-- @controls Arrow Keys + Z
+
+-- NEON RUSH — a 64-bit score-attack arcade game
+-- Survive 90 seconds per level. Dodge traffic. Grab boost orbs.
+-- Each level adds more cars and higher speed.
+
+local t = 0
+local state = "title"      -- title | play | level-clear | dead | win
+local score = 0
+local highscore = 0
+local level = 1
+local levelTimer = 0
+local LEVEL_DURATION = 90   -- seconds per level
+local MAX_LEVEL = 5
+local speed = 4
+local player = { x = 640, y = 600, w = 30, h = 50, targetX = 640 }
+local cars = {}
+local orbs = {}
+local particles = {}
+local roadOffset = 0
+local combo = 0
+local comboTimer = 0
+local screenShake = 0
+local flashTimer = 0
+local nearMissTimer = 0
+
+local ROAD_LEFT = 200
+local ROAD_RIGHT = 1080
+local LANE_COUNT = 5
+local LANE_WIDTH = (ROAD_RIGHT - ROAD_LEFT) / LANE_COUNT
+
+local function laneX(lane)
+  return ROAD_LEFT + (lane - 0.5) * LANE_WIDTH
+end
+
+local function rnd(n)
+  return flr(math.random() * n) + 1
+end
+
+local function clamp(v, lo, hi)
+  return math.max(lo, math.min(hi, v))
+end
+
+local function lerp(a, b, t)
+  return a + (b - a) * t
+end
+
+local function spawnCar()
+  local lane = rnd(LANE_COUNT)
+  local carColors = { rgb(220,40,40), rgb(200,200,40), rgb(40,100,220), rgb(180,40,220), rgb(40,200,180) }
+  table.insert(cars, {
+    x = laneX(lane),
+    y = -60,
+    lane = lane,
+    w = 28, h = 48,
+    speed = speed * (0.5 + math.random() * 0.5),
+    color = carColors[flr(math.random() * 5) + 1]
+  })
+end
+
+local function spawnOrb()
+  local lane = rnd(LANE_COUNT)
+  table.insert(orbs, {
+    x = laneX(lane),
+    y = -40,
+    bobPhase = math.random() * 6.28,
+    type = math.random() < 0.2 and "boost" or "coin"
+  })
+end
+
+local function addParticles(x, y, color, count)
+  for i = 1, count do
+    local angle = math.random() * 6.28
+    local spd = 1 + math.random() * 3
+    table.insert(particles, {
+      x = x, y = y,
+      vx = math.cos(angle) * spd,
+      vy = math.sin(angle) * spd,
+      life = 20 + math.random() * 20,
+      maxLife = 20 + math.random() * 20,
+      color = color
+    })
+  end
+end
+
+local function resetGame()
+  state = "play"
+  score = 0
+  level = 1
+  levelTimer = 0
+  speed = 4
+  player.x = 640
+  player.targetX = 640
+  cars = {}
+  orbs = {}
+  particles = {}
+  combo = 0
+  comboTimer = 0
+  screenShake = 0
+end
+
+local function nextLevel()
+  level = level + 1
+  levelTimer = 0
+  speed = 4 + level * 1.5
+  flashTimer = 30
+  addParticles(player.x, player.y, rgb(100,255,100), 20)
+end
+
+function _init()
+  cls(0)
+  if loadgame ~= 0 then
+    -- Load highscore
+  end
+  state = "title"
+end
+
+function _update()
+  t = t + 0.016
+  
+  if state == "title" then
+    roadOffset = (roadOffset + 2) % 40
+    if btnp(4) == 1 then
+      resetGame()
+    end
+    return
+  end
+  
+  if state == "win" then
+    roadOffset = (roadOffset + 1) % 40
+    if btnp(4) == 1 then
+      state = "title"
+    end
+    return
+  end
+  
+  if state == "dead" then
+    roadOffset = (roadOffset + 1) % 40
+    -- Update particles still
+    for i = #particles, 1, -1 do
+      local p = particles[i]
+      p.x = p.x + p.vx
+      p.y = p.y + p.vy
+      p.life = p.life - 1
+      if p.life <= 0 then table.remove(particles, i) end
+    end
+    if screenShake > 0 then screenShake = screenShake - 1 end
+    if btnp(4) == 1 then
+      state = "title"
+    end
+    return
+  end
+  
+  -- state == "play" or "level-clear"
+  levelTimer = levelTimer + 0.016
+  roadOffset = (roadOffset + speed * 2) % 40
+  
+  -- Player input (smooth lane-based movement)
+  if btn(0) == 1 then
+    local currentLane = clamp(math.floor((player.targetX - ROAD_LEFT) / LANE_WIDTH) + 1, 1, LANE_COUNT)
+    if currentLane > 1 then
+      player.targetX = laneX(currentLane - 1)
+    end
+  end
+  if btn(1) == 1 then
+    local currentLane = clamp(math.floor((player.targetX - ROAD_LEFT) / LANE_WIDTH) + 1, 1, LANE_COUNT)
+    if currentLane < LANE_COUNT then
+      player.targetX = laneX(currentLane + 1)
+    end
+  end
+  if btn(2) == 1 then
+    player.y = math.max(400, player.y - 3)
+  end
+  if btn(3) == 1 then
+    player.y = math.min(660, player.y + 3)
+  end
+  
+  -- Smooth interpolation
+  player.x = lerp(player.x, player.targetX, 0.15)
+  
+  -- Score tick
+  score = score + flr(speed * 0.5)
+  
+  -- Combo decay
+  if comboTimer > 0 then
+    comboTimer = comboTimer - 1
+    if comboTimer <= 0 then combo = 0 end
+  end
+  
+  -- Spawn cars based on level
+  local spawnRate = math.max(15, 50 - level * 7)
+  if flr(t * 60) % spawnRate == 0 then
+    spawnCar()
+  end
+  
+  -- Spawn orbs occasionally
+  if flr(t * 60) % 90 == 0 then
+    spawnOrb()
+  end
+  
+  -- Update cars
+  for i = #cars, 1, -1 do
+    local c = cars[i]
+    c.y = c.y + (speed - c.speed) * 2
+    
+    -- Near miss detection
+    if c.y > player.y - 80 and c.y < player.y then
+      local dx = math.abs(c.x - player.x)
+      if dx < 40 and dx > 25 then
+        nearMissTimer = 20
+        combo = combo + 1
+        comboTimer = 60
+        score = score + 25 * combo
+        addParticles(player.x, player.y - 20, rgb(255,255,100), 3)
+      end
+    end
+    
+    -- Collision with player
+    if math.abs(c.x - player.x) < (player.w + c.w) * 0.4 and
+       math.abs(c.y - player.y) < (player.h + c.h) * 0.4 then
+      state = "dead"
+      screenShake = 30
+      addParticles(player.x, player.y, rgb(255,80,40), 30)
+      if score > highscore then
+        highscore = score
+        savegame(1)
+      end
+      return
+    end
+    
+    if c.y > 760 then
+      table.remove(cars, i)
+    end
+  end
+  
+  -- Update orbs
+  for i = #orbs, 1, -1 do
+    local o = orbs[i]
+    o.y = o.y + speed
+    o.bobPhase = o.bobPhase + 0.1
+    
+    -- Collect orb
+    if math.abs(o.x - player.x) < 30 and math.abs(o.y - player.y) < 40 then
+      if o.type == "boost" then
+        addParticles(o.x, o.y, rgb(255,200,50), 15)
+        speed = math.min(speed + 2, 15)
+        score = score + 200
+      else
+        addParticles(o.x, o.y, rgb(255,255,100), 8)
+        score = score + 50
+      end
+      table.remove(orbs, i)
+    elseif o.y > 740 then
+      table.remove(orbs, i)
+    end
+  end
+  
+  -- Update particles
+  for i = #particles, 1, -1 do
+    local p = particles[i]
+    p.x = p.x + p.vx
+    p.y = p.y + p.vy
+    p.life = p.life - 1
+    if p.life <= 0 then table.remove(particles, i) end
+  end
+  
+  -- Screen shake decay
+  if screenShake > 0 then screenShake = screenShake - 1 end
+  if flashTimer > 0 then flashTimer = flashTimer - 1 end
+  
+  -- Level complete check
+  if levelTimer >= LEVEL_DURATION then
+    if level >= MAX_LEVEL then
+      state = "win"
+      if score > highscore then
+        highscore = score
+        savegame(1)
+      end
+    else
+      nextLevel()
+    end
+  end
+end
+
+function _draw()
+  -- Apply screen shake
+  local shakeX = 0
+  local shakeY = 0
+  if screenShake > 0 then
+    shakeX = (math.random() - 0.5) * screenShake * 0.8
+    shakeY = (math.random() - 0.5) * screenShake * 0.8
+  end
+  
+  cls(rgb(10, 12, 20))
+  
+  -- Draw road
+  local roadColor = rgb(25, 28, 40)
+  local lineColor = rgb(60, 65, 90)
+  local edgeColor = rgb(255, 60, 80)
+  
+  -- Road edges glow
+  rect(ROAD_LEFT - 8 + shakeX, shakeY, 8, 720, edgeColor)
+  rect(ROAD_RIGHT + shakeX, shakeY, 8, 720, edgeColor)
+  
+  -- Road surface
+  rect(ROAD_LEFT + shakeX, shakeY, ROAD_RIGHT - ROAD_LEFT, 720, roadColor)
+  
+  -- Lane dividers
+  for lane = 1, LANE_COUNT - 1 do
+    local lx = ROAD_LEFT + lane * LANE_WIDTH
+    for dy = -40, 720, 40 do
+      local y = ((dy + roadOffset) % 760)
+      rect(lx - 2 + shakeX, y + shakeY, 4, 20, lineColor)
+    end
+  end
+  
+  -- Grid lines on sides (futuristic feel)
+  for y = 0, 720, 20 do
+    local yy = ((y + roadOffset * 2) % 740)
+    rect(shakeX, yy + shakeY, ROAD_LEFT - 30, 1, rgb(40, 50, 80))
+    rect(ROAD_RIGHT + 30 + shakeX, yy + shakeY, 200, 1, rgb(40, 50, 80))
+  end
+  
+  if state == "title" then
+    -- Title screen
+    local glow = (math.sin(t * 3) + 1) * 0.5
+    
+    rect(300, 100, 680, 200, rgb(20, 25, 40))
+    rectb(300, 100, 680, 200, rgb(255, 60, 100))
+    
+    print("NEON", 430, 130, rgb(255, 80, 120))
+    print("RUSH", 435, 175, rgb(100, 200, 255))
+    
+    print("SCORE-ATTACK RACER", 390, 230, rgb(180, 180, 200))
+    
+    print("SURVIVE 90 SECONDS X 5 LEVELS", 360, 290, rgb(150, 160, 180))
+    
+    -- Pulsing start prompt
+    local promptAlpha = 150 + math.floor(glow * 105)
+    local promptColor = rgb(promptAlpha, promptAlpha, promptAlpha)
+    print("PRESS [Z] TO START", 430, 380, promptColor)
+    
+    print("CONTROLS:", 470, 450, rgb(200, 200, 200))
+    print("LEFT / RIGHT — CHANGE LANE", 400, 480, rgb(160, 170, 190))
+    print("UP / DOWN — MOVE BACKWARD / FORWARD", 370, 505, rgb(160, 170, 190))
+    
+    if highscore > 0 then
+      print("HIGHSCORE: " .. highscore, 460, 560, rgb(255, 220, 100))
+    end
+    
+    return
+  end
+  
+  if state == "win" then
+    rect(200, 150, 880, 400, rgb(20, 30, 20))
+    rectb(200, 150, 880, 400, rgb(100, 255, 100))
+    
+    print("YOU WIN!", 500, 180, rgb(100, 255, 150))
+    print("FINAL SCORE: " .. score, 440, 240, rgb(200, 255, 200))
+    print("LEVELS CLEARED: " .. MAX_LEVEL, 430, 280, rgb(180, 200, 220))
+    if highscore > 0 then
+      print("BEST: " .. highscore, 480, 320, rgb(255, 220, 100))
+    end
+    print("PRESS [Z] TO CONTINUE", 420, 400, rgb(150, 180, 200))
+    return
+  end
+  
+  if state == "dead" then
+    -- Still draw the road and cars dimmed
+    for _, c in ipairs(cars) do
+      local cy = c.y + shakeY
+      if cy > -60 and cy < 780 then
+        rect(c.x - c.w/2 + shakeX, cy, c.w, c.h, rgb(40, 40, 40))
+      end
+    end
+    
+    rect(250, 200, 780, 300, rgb(40, 10, 10))
+    rectb(250, 200, 780, 300, rgb(255, 60, 60))
+    
+    print("CRASHED!", 500, 230, rgb(255, 80, 80))
+    print("SCORE: " .. score, 470, 290, rgb(200, 200, 200))
+    print("LEVEL: " .. level .. "/" .. MAX_LEVEL, 480, 320, rgb(180, 180, 200))
+    if score >= highscore and score > 0 then
+      print("NEW HIGHSCORE!", 460, 350, rgb(255, 220, 100))
+    end
+    print("PRESS [Z] TO CONTINUE", 420, 420, rgb(150, 180, 200))
+    return
+  end
+  
+  -- Draw orbs
+  for _, o in ipairs(orbs) do
+    local bob = math.sin(o.bobPhase) * 4
+    local oy = o.y + bob
+    if o.type == "boost" then
+      -- Boost orb: golden star shape
+      local glow = (math.sin(t * 5 + o.bobPhase) + 1) * 0.5
+      local r = 12 + glow * 4
+      circ(o.x + shakeX, oy + shakeY, r + 4, rgb(255, 150, 50))
+      circ(o.x + shakeX, oy + shakeY, r, rgb(255, 220, 80))
+      pset(o.x + shakeX, oy + shakeY, rgb(255, 255, 200))
+    else
+      -- Coin orb: silver circle
+      circ(o.x + shakeX, oy + shakeY, 10, rgb(200, 210, 230))
+      circb(o.x + shakeX, oy + shakeY, 10, rgb(160, 180, 210))
+    end
+  end
+  
+  -- Draw cars
+  for _, c in ipairs(cars) do
+    local cx = c.x + shakeX
+    local cy = c.y + shakeY
+    if cy > -60 and cy < 780 then
+      -- Car body
+      rect(c.x - c.w/2 + shakeX, c.y + shakeY, c.w, c.h, c.color)
+      -- Windshield
+      rect(c.x - c.w/2 + 4 + shakeX, c.y + c.h - 16 + shakeY, c.w - 8, 12, rgb(30, 35, 50))
+      -- Tail lights
+      rect(c.x - c.w/2 + 2 + shakeX, c.y + shakeY, 5, 4, rgb(255, 40, 40))
+      rect(c.x + c.w/2 - 7 + shakeX, c.y + shakeY, 5, 4, rgb(255, 40, 40))
+    end
+  end
+  
+  -- Draw player car
+  local px = player.x + shakeX
+  local py = player.y + shakeY
+  
+  -- Shadow
+  rect(px - 17, py + 28, 34, 8, rgb(0, 0, 0))
+  
+  -- Body
+  rect(px - 15, py - 25, 30, 50, rgb(60, 220, 180))
+  -- Windshield
+  rect(px - 11, py + 5, 22, 16, rgb(30, 50, 70))
+  -- Engine glow
+  local engineGlow = (math.sin(t * 8) + 1) * 0.5
+  rect(px - 12, py - 30, 24, 6, rgb(80 + engineGlow * 100, 180 + engineGlow * 50, 255))
+  -- Tail lights
+  rect(px - 14, py - 27, 4, 3, rgb(255, 200, 50))
+  rect(px + 10, py - 27, 4, 3, rgb(255, 200, 50))
+  
+  -- Particles
+  for _, p in ipairs(particles) do
+    local alpha = p.life / p.maxLife
+    local size = math.max(1, math.floor(alpha * 4))
+    circ(p.x + shakeX, p.y + shakeY, size, p.color)
+  end
+  
+  -- Near miss indicator
+  if nearMissTimer > 0 then
+    nearMissTimer = nearMissTimer - 1
+    local scale = 1 + nearMissTimer * 0.05
+    local txt = "+" .. (25 * combo)
+    print(txt, px + 20, py - 30 - (20 - nearMissTimer), rgb(255, 255, 100))
+  end
+  
+  -- Level clear flash
+  if flashTimer > 0 then
+    local alpha = math.floor(flashTimer * 4)
+    if alpha > 0 then
+      rect(0, 0, 1280, 720, rgb(100, 255, 150))
+    end
+  end
+  
+  -- HUD
+  -- Top bar
+  rect(0, 0, 1280, 50, rgb(15, 18, 30))
+  
+  -- Score
+  print("SCORE: " .. score, 30, 15, rgb(255, 255, 255))
+  
+  -- Level
+  print("LEVEL " .. level .. "/" .. MAX_LEVEL, 550, 15, rgb(100, 200, 255))
+  
+  -- Speed indicator
+  local spdColor = rgb(100 + speed * 10, 255 - speed * 10, 100)
+  print("SPD: " .. flr(speed * 10), 750, 15, spdColor)
+  
+  -- Combo
+  if combo > 1 then
+    print("COMBO x" .. combo, 900, 15, rgb(255, 220, 100))
+  end
+  
+  -- Timer bar
+  local timeLeft = math.max(0, LEVEL_DURATION - levelTimer)
+  local barWidth = 200
+  local barFill = (timeLeft / LEVEL_DURATION) * barWidth
+  rect(440, 55, barWidth, 12, rgb(40, 45, 60))
+  rect(440, 55, barFill, 12, timeLeft < 10 and rgb(255, 80, 80) or rgb(80, 200, 255))
+  print("TIME: " .. flr(timeLeft), 510, 55, rgb(200, 210, 230))
+  
+  -- Next level indicator
+  if timeLeft < 5 and state == "play" then
+    local flash = math.sin(t * 8) > 0
+    if flash then
+      print("NEXT LEVEL SOON!", 440, 75, rgb(255, 255, 100))
+    end
+  end
+  
+  -- Highscore
+  if highscore > 0 then
+    print("HI: " .. highscore, 1100, 15, rgb(255, 200, 80))
+  end
+end`,
+  },
 ];

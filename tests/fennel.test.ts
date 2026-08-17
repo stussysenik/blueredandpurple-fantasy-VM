@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import { setFennelCompiler, compileFennel, parseMeta } from "../src/kernel/cartridge.js";
+import { setFennelCompiler, compileFennel, parseMeta, detectLanguage } from "../src/kernel/cartridge.js";
 
 // Load the Fennel compiler from the system install for testing.
 import { readFileSync } from "fs";
@@ -100,5 +100,75 @@ describe("Metadata Parsing", () => {
 @name second`;
     const meta = parseMeta(src);
     expect(meta.name).toBe("first");
+  });
+});
+
+describe("Language Detection", () => {
+  it("detects Fennel by fn syntax", () => {
+    const src = `(fn _init []
+  (cls 0))`;
+    expect(detectLanguage(src)).toBe("fennel");
+  });
+
+  it("detects Fennel by let binding", () => {
+    const src = `(var x 10)
+(let [a 5]
+  (print a))`;
+    expect(detectLanguage(src)).toBe("fennel");
+  });
+
+  it("detects raw Lua by function keyword", () => {
+    const src = `function _init()
+  cls(0)
+end`;
+    expect(detectLanguage(src)).toBe("lua");
+  });
+
+  it("detects raw Lua by local function", () => {
+    const src = `local function _draw()
+  pset(10, 10, 4)
+end`;
+    expect(detectLanguage(src)).toBe("lua");
+  });
+
+  it("respects explicit @lang lua metadata", () => {
+    const src = `-- @lang lua
+function _init()
+  cls(0)
+end`;
+    expect(detectLanguage(src)).toBe("lua");
+  });
+
+  it("respects explicit @lang fennel metadata", () => {
+    const src = `-- @lang fennel
+(fn _init []
+  (cls 0))`;
+    expect(detectLanguage(src)).toBe("fennel");
+  });
+
+  it("detects Lua from the neon-rush cartridge pattern", () => {
+    const src = `-- @lang lua
+-- @name neon-rush
+local t = 0
+local state = "title"
+
+function _init()
+  cls(0)
+end`;
+    expect(detectLanguage(src)).toBe("lua");
+  });
+
+  it("defaults to Fennel for empty code", () => {
+    expect(detectLanguage("")).toBe("fennel");
+  });
+
+  it("parses @lang and @controls metadata", () => {
+    const src = `-- @lang lua
+-- @name test
+-- @controls Arrows + Z
+function _init() end`;
+    const meta = parseMeta(src);
+    expect(meta.language).toBe("lua");
+    expect(meta.controls).toBe("Arrows + Z");
   });
 });

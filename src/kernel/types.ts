@@ -58,6 +58,10 @@ export interface CartridgeMeta {
   genre?: string;
   /** License identifier. */
   license?: string;
+  /** Source language: "fennel" (default) or "lua". */
+  language?: string;
+  /** Short control hint shown to players (e.g. "Arrows + Z"). */
+  controls?: string;
 }
 
 /** A complete cartridge — metadata + Fennel source. */

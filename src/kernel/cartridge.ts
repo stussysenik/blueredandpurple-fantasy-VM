@@ -47,7 +47,7 @@ function readLuaValue(L: unknown, idx: number): string {
   return s ? (to_jsstring(s) ?? `<type ${t}>`) : `<type ${t}>`;
 }
 
-/** Parse the metadata header from Fennel source comments. */
+/** Parse the metadata header from Fennel/Lua source comments. */
 export function parseMeta(source: string): CartridgeMeta {
   const meta: CartridgeMeta = {
     name: "untitled",
@@ -61,8 +61,11 @@ export function parseMeta(source: string): CartridgeMeta {
 
   for (const line of source.split("\n")) {
     const trimmed = line.trim();
-    if (!trimmed.startsWith(";") && !trimmed.startsWith("@")) break;
-    const match = trimmed.match(/^;?\s*@(\w+)\s+(.+)$/);
+    // Accept Fennel (;), Lua (--), or bare (@) comment prefixes
+    if (!trimmed.startsWith(";") && !trimmed.startsWith("--") && !trimmed.startsWith("@")) break;
+    // Normalize: strip leading comment prefix to get @key value
+    const normalized = trimmed.replace(/^;+\s*/, "").replace(/^--\s*/, "").replace(/^@/, "@");
+    const match = normalized.match(/^@(\w+)\s+(.+)$/);
     if (match) {
       const [, key, value] = match;
       switch (key) {
@@ -80,6 +83,8 @@ export function parseMeta(source: string): CartridgeMeta {
         }
         case "genre": meta.genre = value.trim(); break;
         case "license": meta.license = value.trim(); break;
+        case "lang": meta.language = value.trim() as any; break;
+        case "controls": meta.controls = value.trim(); break;
       }
     }
   }
@@ -88,7 +93,39 @@ export function parseMeta(source: string): CartridgeMeta {
 }
 
 /**
+ * Detect whether source code is raw Lua (not Fennel).
+ * Raw Lua uses `function foo()` or `local function foo()` syntax,
+ * while Fennel uses `(fn foo [])` or `(local fn foo [])` syntax.
+ * Also checks for explicit `@lang lua` metadata.
+ */
+export function detectLanguage(source: string): "fennel" | "lua" {
+  // Check explicit metadata first (accept ; or -- prefixes)
+  for (const line of source.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith(";") && !trimmed.startsWith("--") && !trimmed.startsWith("@")) break;
+    // Normalize comment prefix
+    const normalized = trimmed.replace(/^;+\s*/, "").replace(/^--\s*/, "");
+    if (/^@lang\s+lua/i.test(normalized)) return "lua";
+    if (/^@lang\s+fennel/i.test(normalized)) return "fennel";
+  }
+
+  // Heuristic: Fennel uses Lisp-style parentheses for function definitions
+  // Raw Lua uses `function` or `local function` keywords
+  const hasFennelFn = /^\s*\(\s*(local\s+)?fn\s+/m.test(source);
+  const hasLuaFn = /^\s*(local\s+)?function\s+\w/m.test(source);
+  const hasFennelLet = /^\s*\(\s*let\s*\[/m.test(source);
+  const hasFennelVar = /^\s*\(\s*var\s+/m.test(source);
+
+  if (hasFennelFn || hasFennelLet || hasFennelVar) return "fennel";
+  if (hasLuaFn && !hasFennelFn) return "lua";
+
+  // Default to Fennel for backward compatibility
+  return "fennel";
+}
+
+/**
  * Strip metadata header lines so the Fennel compiler never sees them.
+ * Handles both Fennel (; prefix) and Lua (-- prefix) comment styles.
  */
 function stripMetadata(source: string): string {
   const lines = source.split("\n");
@@ -100,7 +137,10 @@ function stripMetadata(source: string): string {
       if (trimmed.startsWith(";@") || trimmed.startsWith("; @") || trimmed.startsWith("@")) {
         continue;
       }
-      if (trimmed === "" || trimmed.startsWith(";")) {
+      if (trimmed.startsWith("--@") || trimmed.startsWith("-- @")) {
+        continue;
+      }
+      if (trimmed === "" || trimmed.startsWith(";") || trimmed.startsWith("--")) {
         continue;
       }
       headerDone = true;
@@ -203,8 +243,17 @@ export class CartridgeRunner {
     this.meta = parseMeta(source);
     this.target = getBitTarget(this.meta.bitTarget);
 
-    // Compile Fennel → Lua.
-    const luaSource = compileFennel(source);
+    // Detect source language: Fennel or raw Lua
+    const lang = detectLanguage(source);
+    let luaSource: string;
+
+    if (lang === "lua") {
+      // Raw Lua: strip metadata comments, use as-is
+      luaSource = stripMetadata(source);
+    } else {
+      // Fennel: compile to Lua
+      luaSource = compileFennel(source);
+    }
 
     // Create the VM and register host API (adapted to target).
     this.vm = new LuaVM(true);

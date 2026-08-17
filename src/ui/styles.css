@@ -168,4 +168,92 @@ button:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-
 .bw-playlink-notfound h2 { margin: 0 0 8px; }
 .bw-playlink-notfound p { color: var(--bw-muted); margin-bottom: 20px; }
 
+/* ── Controls Overlay ───────────────────────────────────────────── */
+
+.bw-controls-overlay {
+  position: absolute;
+  bottom: 16px;
+  right: 16px;
+  z-index: 10;
+  transition: opacity 0.3s ease;
+}
+.bw-controls-overlay.bw-controls-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+.bw-controls-card {
+  background: oklch(18% 0.02 268 / 0.92);
+  border: 1px solid oklch(40% 0.03 268 / 0.5);
+  border-radius: 12px;
+  padding: 10px 14px;
+  color: oklch(85% 0.02 268);
+  font-family: var(--bw-code);
+  font-size: 11px;
+  backdrop-filter: blur(8px);
+  min-width: 160px;
+}
+.bw-controls-title {
+  font-size: 10px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: oklch(60% 0.03 268);
+  margin-bottom: 8px;
+  text-align: center;
+}
+.bw-controls-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.bw-control-key {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.bw-control-key kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 24px;
+  border-radius: 5px;
+  background: oklch(30% 0.03 268 / 0.7);
+  border: 1px solid oklch(45% 0.03 268 / 0.5);
+  font-size: 13px;
+  color: oklch(90% 0.02 268);
+  font-family: var(--bw-code);
+}
+.bw-control-key span {
+  font-size: 9px;
+  color: oklch(60% 0.02 268);
+}
+.bw-controls-hint {
+  text-align: center;
+  font-size: 10px;
+  color: oklch(65% 0.02 268);
+  padding-top: 6px;
+  border-top: 1px solid oklch(35% 0.03 268 / 0.4);
+}
+
+/* ── Power LED ──────────────────────────────────────────────────── */
+
+.bw-power-led {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bw-lime);
+  box-shadow: 0 0 6px var(--bw-lime), 0 0 12px oklch(76% 0.16 135 / 0.4);
+  margin-right: 6px;
+  animation: bw-led-pulse 2s ease-in-out infinite;
+  vertical-align: middle;
+}
+
+@keyframes bw-led-pulse {
+  0%, 100% { opacity: 1; box-shadow: 0 0 6px var(--bw-lime), 0 0 12px oklch(76% 0.16 135 / 0.4); }
+  50% { opacity: 0.7; box-shadow: 0 0 3px var(--bw-lime), 0 0 6px oklch(76% 0.16 135 / 0.2); }
+}
+
 @media (max-width: 700px) { .bw-detail-content { grid-template-columns: 1fr; } .bw-gallery-wrap { padding: 16px; } .bw-gallery-grid { grid-template-columns: repeat(2, 1fr); } }

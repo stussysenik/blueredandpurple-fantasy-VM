@@ -13,6 +13,7 @@ import { parseMeta } from "../kernel/cartridge.js";
 import { initGallery, renderPlayLink } from "./gallery.js";
 import { publishCartridge } from "./gallery-data.js";
 import { listBitTargets, getBitTarget } from "../kernel/bit-targets.js";
+import { distillPrompt, describeDistillation } from "../kernel/prompt-distill.js";
 
 // ── DOM Elements ──────────────────────────────────────────────────
 
@@ -33,6 +34,9 @@ const btnExample = document.getElementById("btn-example") as HTMLButtonElement;
 const btnStats = document.getElementById("btn-stats") as HTMLButtonElement;
 const btnCrt = document.getElementById("btn-crt") as HTMLButtonElement;
 const btnMute = document.getElementById("btn-mute") as HTMLButtonElement;
+const btnControls = document.getElementById("btn-controls") as HTMLButtonElement;
+const controlsOverlay = document.getElementById("bw-controls-overlay") as HTMLDivElement;
+const controlsHint = document.getElementById("controls-hint") as HTMLDivElement;
 const btnSave = document.getElementById("btn-save") as HTMLButtonElement;
 const btnLoad = document.getElementById("btn-load") as HTMLButtonElement;
 const saveSlotSelector = document.getElementById("save-slot") as HTMLSelectElement;
@@ -84,6 +88,7 @@ let kernel: BitWeaverKernel;
 let crt: CRTRenderer | null = null;
 let useCrt = true;
 let showStats = false;
+let showControls = true;
 let lastFrameTime = 0;
 let frameCount = 0;
 let fps = 0;
@@ -115,6 +120,9 @@ async function init(): Promise<void> {
 
   // Add bit target selector to the DOM if it doesn't exist.
   setupBitTargetSelector();
+
+  // Run the boot sequence animation
+  await runBootSequence();
 
   // Check URL params for shared cartridge or checkout return
   checkUrlParams();
@@ -151,6 +159,102 @@ async function init(): Promise<void> {
   // Start the animation loop.
   requestAnimationFrame(loop);
   setStatus("ready — press RUN ▶", "");
+}
+
+// ── Boot Sequence ─────────────────────────────────────────────────
+
+/**
+ * Runs a console boot-up animation on the display canvas.
+ * Makes the frontend feel like powering on a real game machine.
+ */
+async function runBootSequence(): Promise<void> {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  const lines = [
+    "BITWEAVER FANTASY CONSOLE",
+    "",
+    "KERNEL v1.1.2837",
+    "VM: FENGARI-LUA 5.4",
+    "",
+    "LOADING SUBSYSTEMS...",
+    "  [OK] FRAMEBUFFER ADAPTER",
+    "  [OK] PALETTE ENGINE",
+    "  [OK] AUDIO MIXER (16CH)",
+    "  [OK] INPUT MAPPER",
+    "  [OK] CARTRIDGE SLOT",
+    "",
+    "5 BIT TARGETS AVAILABLE",
+    "8/12/16/32/64",
+    "",
+    "READY.",
+  ];
+
+  const w = canvas.width || 512;
+  const h = canvas.height || 512;
+  const lineHeight = 18;
+  const totalHeight = lines.length * lineHeight;
+  const startY = h / 2 - totalHeight / 2;
+
+  // Animate lines appearing one by one
+  for (let i = 1; i <= lines.length; i++) {
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = "#0a0c14";
+    ctx.fillRect(0, 0, w, h);
+
+    // Draw scanlines for CRT feel
+    ctx.fillStyle = "rgba(0,0,0,0.15)";
+    for (let y = 0; y < h; y += 3) {
+      ctx.fillRect(0, y, w, 1);
+    }
+
+    // Draw visible lines
+    ctx.font = "14px monospace";
+    ctx.textBaseline = "middle";
+    for (let j = 0; j < i; j++) {
+      const line = lines[j];
+      const y = startY + j * lineHeight;
+      
+      // Color coding
+      if (line.startsWith("  [OK]")) {
+        ctx.fillStyle = "#4ade80";  // green
+      } else if (line.startsWith("BITWEAVER")) {
+        ctx.fillStyle = "#a78bfa";  // purple
+      } else if (line.startsWith("KERNEL") || line.startsWith("VM:")) {
+        ctx.fillStyle = "#60a5fa";  // blue
+      } else if (line === "READY.") {
+        ctx.fillStyle = "#fbbf24";  // amber
+      } else if (line.includes("5 BIT")) {
+        ctx.fillStyle = "#f472b6";  // pink
+      } else {
+        ctx.fillStyle = "#94a3b8";  // slate
+      }
+      
+      ctx.fillText(line, 40, y);
+    }
+
+    // Blinking cursor
+    if (i < lines.length) {
+      const cursorY = startY + i * lineHeight;
+      const blink = Math.sin(Date.now() * 0.01) > 0;
+      if (blink) {
+        ctx.fillStyle = "#60a5fa";
+        ctx.fillRect(40, cursorY - 6, 10, 12);
+      }
+    }
+
+    await new Promise((r) => setTimeout(r, 80));
+  }
+
+  // Hold the boot screen briefly
+  await new Promise((r) => setTimeout(r, 400));
+
+  // Fade out
+  for (let alpha = 0; alpha <= 1; alpha += 0.1) {
+    ctx.fillStyle = `rgba(10, 12, 20, ${alpha})`;
+    ctx.fillRect(0, 0, w, h);
+    await new Promise((r) => setTimeout(r, 30));
+  }
 }
 
 // ── Animation Loop ────────────────────────────────────────────────
@@ -204,6 +308,11 @@ function loadCartridge(): void {
       ? `${meta.name} v${meta.version} [${target.label}]`
       : "custom cart";
     setStatus(`cartridge compiled — ${target.label} ${target.width}×${target.height} — RUN ▶`, "");
+
+    // Update controls hint from cartridge metadata
+    if (controlsHint && meta?.controls) {
+      controlsHint.textContent = meta.controls;
+    }
 
     // Sync the bit target selector to match the loaded cartridge
     const selector = document.getElementById("bit-target-select") as HTMLSelectElement | null;
@@ -405,13 +514,33 @@ function openProjectFile(file: File): void {
 }
 
 function synthesizeCartridge(): void {
+  const promptText = aiPromptInput?.value.trim() || "";
   const genre = (genGenre?.value || "random") as any;
-  const promptTitle = aiPromptInput?.value.trim().split(" ").slice(0, 3).join("-").toLowerCase().replace(/[^a-z0-9-]/g, "") || undefined;
-  const gen = CartridgeGenerator.generate({ genre, title: promptTitle, author: isPro ? "pro-creator" : "synth-ai" });
+
+  let gen;
+
+  if (promptText.length > 5) {
+    // Use NLP prompt distillation to analyze the English description
+    const distilled = distillPrompt(promptText);
+    const promptTitle = aiPromptInput?.value.trim().split(/\s+/).slice(0, 3).join(" ").toLowerCase().replace(/[^a-z0-9 ]/g, "").split(" ").join("-") || undefined;
+    gen = CartridgeGenerator.generate({
+      genre: distilled.genre,
+      title: promptTitle || distilled.title.toLowerCase().replace(/\s+/g, "-"),
+      author: isPro ? "pro-creator" : "synth-ai",
+    });
+    // Show what the NLP distilled
+    const description = describeDistillation(distilled);
+    showToast(`⚡ NLP: ${description}`);
+  } else {
+    // No prompt — use the genre selector directly
+    const promptTitle = genre !== "random" ? genre : undefined;
+    gen = CartridgeGenerator.generate({ genre, title: promptTitle, author: isPro ? "pro-creator" : "synth-ai" });
+    showToast(`⚡ Synthesized ${gen.name} [${genre}]!`);
+  }
+
   editor.value = gen.source;
   switchTab("studio");
   run();
-  showToast(`⚡ Synthesized ${gen.name} [${genre}]!`);
 }
 
 // ── Marketplace & Monetization ────────────────────────────────────
@@ -775,6 +904,12 @@ btnStats.addEventListener("click", () => {
   showStats = !showStats;
   profilerEl.style.display = showStats ? "block" : "none";
   btnStats.classList.toggle("bw-btn-active", showStats);
+});
+
+btnControls.addEventListener("click", () => {
+  showControls = !showControls;
+  controlsOverlay.classList.toggle("bw-controls-hidden", !showControls);
+  btnControls.classList.toggle("bw-btn-active", showControls);
 });
 
 btnMute.addEventListener("click", () => {
