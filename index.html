@@ -54,30 +54,39 @@
         <!-- Tab 2: Generative Synthesizer -->
         <div id="tab-synth" class="bw-tab-content">
           <div class="bw-panel-header">
-            <span class="bw-panel-title">ALGORITHMIC CARTRIDGE SYNTHESIZER</span>
+            <span class="bw-panel-title">CEREBRAS AI & PROCEDURAL SYNTHESIZER</span>
+            <span class="bw-tag bw-tag-gold">⚡ CEREBRAS LLAMA 3.3 (1,800 T/S)</span>
           </div>
           <div class="bw-synth-body">
-            <p class="bw-synth-lead">Synthesize complete, compilable 12-bit fantasy cartridges instantly from procedural seeds and generative audio-visual templates.</p>
+            <p class="bw-synth-lead">Describe any game, visualizer, or simulation in natural language. Powered by ultra-low latency Cerebras AI inference.</p>
             
             <div class="bw-form-row">
-              <label for="gen-genre">GENRE TEMPLATE</label>
-              <select id="gen-genre" class="bw-input">
-                <option value="rogue">Cyber Rogue (Procedural Dungeon & Combat)</option>
-                <option value="plasma">Neon Plasma (Harmonic Trigonometric Waveform)</option>
-                <option value="starfield">Starfield Warp (3D Pseudo-Perspective Vector)</option>
-                <option value="automata">Cellular Automata (2D Conway Simulation)</option>
-                <option value="chiptune">Chiptune Matrix (4-Channel Audio Sequencer)</option>
-                <option value="random">Randomize Seed & Architecture</option>
-              </select>
+              <label for="ai-prompt">NATURAL LANGUAGE PROMPT</label>
+              <textarea id="ai-prompt" class="bw-input bw-prompt-input" rows="3" placeholder="e.g. A neon cyber racing game with moving traffic obstacles, speed boost on [Z], and chiptune audio effects..."></textarea>
             </div>
 
-            <div class="bw-form-row">
-              <label for="gen-title">CARTRIDGE NAME</label>
-              <input id="gen-title" class="bw-input" placeholder="e.g. quantum-drift-12" />
+            <div class="bw-form-row-group">
+              <div class="bw-form-row" style="flex: 1;">
+                <label for="gen-genre">FALLBACK TEMPLATE</label>
+                <select id="gen-genre" class="bw-input">
+                  <option value="rogue">Cyber Rogue (Procedural Dungeon & Combat)</option>
+                  <option value="plasma">Neon Plasma (Harmonic Trigonometric Waveform)</option>
+                  <option value="starfield">Starfield Warp (3D Pseudo-Perspective Vector)</option>
+                  <option value="automata">Cellular Automata (2D Conway Simulation)</option>
+                  <option value="chiptune">Chiptune Matrix (4-Channel Audio Sequencer)</option>
+                  <option value="random">Randomize Seed & Architecture</option>
+                </select>
+              </div>
+
+              <div class="bw-form-row" style="flex: 1;">
+                <label for="cerebras-key">CEREBRAS API KEY (OPTIONAL / STORED LOCALLY)</label>
+                <input id="cerebras-key" type="password" class="bw-input" placeholder="csk-..." />
+              </div>
             </div>
 
             <div class="bw-synth-actions">
-              <button id="btn-synthesize" class="bw-btn bw-btn-primary bw-btn-large">⚡ SYNTHESIZE & BOOT CARTRIDGE</button>
+              <button id="btn-cerebras-gen" class="bw-btn bw-btn-primary bw-btn-large">⚡ GENERATE WITH CEREBRAS AI</button>
+              <button id="btn-synthesize" class="bw-btn bw-btn-large">PROCEDURAL SEED SYNTHESIS</button>
             </div>
 
             <div class="bw-synth-info">

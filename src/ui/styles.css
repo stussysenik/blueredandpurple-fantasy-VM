@@ -300,10 +300,21 @@ html, body {
   line-height: 1.5;
 }
 
+.bw-form-row-group {
+  display: flex;
+  gap: 12px;
+}
+
 .bw-form-row {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.bw-prompt-input {
+  resize: vertical;
+  min-height: 60px;
+  line-height: 1.4;
 }
 
 .bw-form-row label {
