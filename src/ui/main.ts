@@ -455,7 +455,7 @@ async function handleBuyPro(): Promise<void> {
 
 function updateProStatus(): void {
   if (proBadgeEl) {
-    proBadgeEl.textContent = isPro ? "PRO LICENSE: ACTIVE" : "TIER: COMMUNITY";
+    proBadgeEl.textContent = isPro ? "CREATOR" : "COMMUNITY";
     proBadgeEl.className = isPro ? "bw-badge-pro" : "bw-badge-community";
   }
 }
@@ -563,7 +563,7 @@ function checkUrlParams(): void {
       isPro = true;
       localStorage.setItem("bitweaver_pro", "true");
       updateProStatus();
-      showToast("🎉 Payment Successful! BitWeaver Pro License Unlocked.");
+      showToast("🎉 Creator Pass activated! Unlimited AI generation unlocked.");
     } else {
       showToast("🎉 Purchase successful! Cartridge unlocked.");
     }

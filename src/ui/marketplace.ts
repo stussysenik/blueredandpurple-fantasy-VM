@@ -77,7 +77,7 @@ export async function initiateCheckout(options: {
         type: options.type,
         cartridgeName: options.cartridgeName,
         price: options.price,
-        successUrl: window.location.origin + "?checkout=success",
+        successUrl: window.location.origin + `?checkout=success&plan=${options.type === "pro_pass" ? "pro" : "cart"}`,
         cancelUrl: window.location.origin + "?checkout=cancel",
       }),
     });
@@ -92,7 +92,7 @@ export async function initiateCheckout(options: {
 
   // Client-side fallback for offline/preview environments
   return {
-    url: window.location.origin + "?checkout=success&fallback=true",
+    url: window.location.origin + `?checkout=success&plan=${options.type === "pro_pass" ? "pro" : "cart"}&fallback=true`,
     live: false,
   };
 }

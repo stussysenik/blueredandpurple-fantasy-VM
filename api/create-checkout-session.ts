@@ -59,10 +59,13 @@ export default async function handler(
       });
 
       const isProPass = body.type === "pro_pass" || !body.type;
-      const itemName = isProPass ? "BitWeaver Pro Developer Pass" : `Cartridge: ${body.cartridgeName || "Custom"}`;
-      const amount = isProPass ? 2900 : Math.round((body.price || 5) * 100);
+      const itemName = isProPass ? "BitWeaver Creator Pass" : `Cartridge: ${body.cartridgeName || "Custom"}`;
+      const amount = isProPass ? 900 : Math.round((body.price || 5) * 100);
 
-      const session = await stripe.checkout.sessions.create({
+      const successUrl = body.successUrl || `${origin}?checkout=success&plan=${isProPass ? "pro" : "cart"}`;
+      const cancelUrl = body.cancelUrl || `${origin}?checkout=cancel`;
+
+      const sessionConfig: any = {
         payment_method_types: ["card"],
         line_items: [
           {
@@ -71,7 +74,7 @@ export default async function handler(
               product_data: {
                 name: itemName,
                 description: isProPass
-                  ? "Unlimited Generative Cartridges, Cloud Hosting, PNG Export & Commercial License."
+                  ? "Unlimited AI Generation, Cloud Hosting, PNG Export & Commercial License."
                   : "Community Cartridge License for BitWeaver Fantasy Micro-Kernel.",
                 images: ["https://raw.githubusercontent.com/bitweaver/assets/main/logo.png"],
               },
@@ -80,10 +83,18 @@ export default async function handler(
             quantity: 1,
           },
         ],
-        mode: "payment",
-        success_url: body.successUrl || `${origin}?checkout=success&plan=pro`,
-        cancel_url: body.cancelUrl || `${origin}?checkout=cancel`,
-      });
+        mode: isProPass ? "subscription" : "payment",
+        success_url: successUrl,
+        cancel_url: cancelUrl,
+      };
+
+      if (isProPass) {
+        sessionConfig.subscription_data = {
+          trial_period_days: 7,
+        };
+      }
+
+      const session = await stripe.checkout.sessions.create(sessionConfig);
 
       res.statusCode = 200;
       res.setHeader("Content-Type", "application/json");
