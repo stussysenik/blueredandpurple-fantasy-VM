@@ -3,198 +3,71 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BitWeaver — 12-Bit Generative Fantasy Micro-Kernel</title>
+  <meta name="theme-color" content="#f7f6f2" />
+  <title>BitWeaver — make tiny worlds</title>
   <link rel="stylesheet" href="/src/ui/styles.css" />
 </head>
 <body>
   <div id="app">
-    <!-- Top Studio Header -->
     <header class="bw-header">
-      <div class="bw-brand">
-        <h1 class="bw-title">BITWEAVER</h1>
-        <span class="bw-subtitle">12-BIT FANTASY MICRO-KERNEL</span>
-      </div>
-      
-      <!-- Studio Mode Navigation Tabs -->
-      <nav class="bw-tabs">
-        <button class="bw-tab-btn bw-tab-active" data-tab="studio">💻 STUDIO</button>
-        <button class="bw-tab-btn" data-tab="synth">⚡ GENERATOR</button>
-        <button class="bw-tab-btn" data-tab="market">🛒 MARKETPLACE</button>
-        <button class="bw-tab-btn" data-tab="pro">👑 PRO PASS</button>
+      <a class="bw-brand" href="#home" aria-label="BitWeaver home">
+        <span class="bw-mark" aria-hidden="true">✳</span>
+        <span><strong class="bw-title">bitweaver</strong><small>tiny worlds, made tangible</small></span>
+      </a>
+      <nav class="bw-tabs" aria-label="Main navigation">
+        <button class="bw-tab-btn bw-tab-active" data-tab="home">Home</button>
+        <button class="bw-tab-btn" data-tab="synth">Create</button>
+        <button class="bw-tab-btn" data-tab="studio">Studio</button>
+        <button class="bw-tab-btn" data-tab="market">Library</button>
+        <button class="bw-tab-btn" data-tab="pro">Publish</button>
       </nav>
-
-      <div class="bw-header-badges">
-        <span id="pro-status-badge" class="bw-badge-community">TIER: COMMUNITY</span>
-      </div>
+      <div class="bw-header-actions"><span id="pro-status-badge" class="bw-badge-community">COMMUNITY</span><button class="bw-avatar" aria-label="Account">A</button></div>
     </header>
 
-    <!-- Main Workspace Layout -->
     <main class="bw-main">
-      <!-- Left Panel: Multi-tab workspace -->
-      <section class="bw-panel bw-workspace-panel">
-        
-        <!-- Tab 1: Studio (Code Editor & Controls) -->
-        <div id="tab-studio" class="bw-tab-content bw-tab-panel-active">
-          <div class="bw-panel-header">
-            <span class="bw-panel-title">FENNEL / LISP CARTRIDGE</span>
-            <div class="bw-panel-actions">
-              <button id="btn-run" class="bw-btn bw-btn-primary">RUN ▶</button>
-              <button id="btn-stop" class="bw-btn">STOP ■</button>
-              <button id="btn-example" class="bw-btn">EXAMPLES ▾</button>
-              <button id="btn-share" class="bw-btn" title="Share via URL">SHARE 🔗</button>
-              <button id="btn-export-png" class="bw-btn" title="Export as PNG Cart">PNG 💾</button>
-              <button id="btn-import-png" class="bw-btn" title="Load PNG Cart">OPEN 📂</button>
-              <input type="file" id="file-input" accept="image/png" style="display:none" />
-            </div>
+      <section class="bw-workspace-panel">
+        <div id="tab-home" class="bw-tab-content bw-tab-panel-active">
+          <div class="bw-home-hero">
+            <div class="bw-kicker">A small machine for big imagination</div>
+            <h1>Make a game you can<br /><em>hold in your head.</em></h1>
+            <p>BitWeaver is a tiny fantasy console for making playful worlds with Fennel, Lua, and a deliberately small set of rules.</p>
+            <div class="bw-hero-actions"><button id="btn-start-create" class="bw-btn bw-btn-primary bw-btn-large">Start with a shape <span>↗</span></button><button id="btn-home-open" class="bw-btn bw-btn-large">Open a project</button></div>
           </div>
-          <textarea id="editor" class="bw-editor" spellcheck="false" placeholder="; @name my-cartridge&#10;; @author creator&#10;; @version 1.0.0&#10;&#10;(fn _draw ()&#10;  (cls 0)&#10;  (print &quot;BITWEAVER-12&quot; 28 60 4))"></textarea>
-          <div id="status" class="bw-status">ready</div>
+          <div class="bw-section-heading"><div><span class="bw-eyebrow">THE SHORT WAY IN</span><h2>Choose a starting shape</h2></div><span class="bw-muted">The first decision is the game’s feeling.</span></div>
+          <div id="starter-grid" class="bw-starter-grid"></div>
+          <div class="bw-home-note"><span class="bw-note-glyph">⌁</span><p><strong>Every project is a world.</strong> A `.bwproj` file keeps its code, visual settings, story, and playtest state together. Double-click it to come back to the same place.</p></div>
         </div>
 
-        <!-- Tab 2: Generative Synthesizer -->
         <div id="tab-synth" class="bw-tab-content">
-          <div class="bw-panel-header">
-            <span class="bw-panel-title">CEREBRAS AI & PROCEDURAL SYNTHESIZER</span>
-            <span class="bw-tag bw-tag-gold">⚡ CEREBRAS LLAMA 3.3 (1,800 T/S)</span>
-          </div>
-          <div class="bw-synth-body">
-            <p class="bw-synth-lead">Describe any game, visualizer, or simulation in natural language. Powered by ultra-low latency Cerebras AI inference.</p>
-            
-            <div class="bw-form-row">
-              <label for="ai-prompt">NATURAL LANGUAGE PROMPT</label>
-              <textarea id="ai-prompt" class="bw-input bw-prompt-input" rows="3" placeholder="e.g. A neon cyber racing game with moving traffic obstacles, speed boost on [Z], and chiptune audio effects..."></textarea>
+          <div class="bw-view-intro"><span class="bw-eyebrow">CREATE</span><h1>Start from a feeling.</h1><p>Describe the game in plain language, or begin with a proven shape. BitWeaver turns the idea into a playable cartridge you can actually understand.</p></div>
+          <div class="bw-create-layout">
+            <div class="bw-create-form">
+              <label for="ai-prompt">What should the player do?</label>
+              <textarea id="ai-prompt" class="bw-input bw-prompt-input" rows="5" placeholder="A quiet fishing game where the lake remembers what you caught..."></textarea>
+              <div class="bw-form-row-group"><div class="bw-form-row"><label for="gen-genre">Start from a shape</label><select id="gen-genre" class="bw-input"><option value="rogue">Explore and survive</option><option value="plasma">Watch and wonder</option><option value="starfield">Move through space</option><option value="automata">Grow a living system</option><option value="chiptune">Make music and rhythm</option><option value="random">Surprise me</option></select></div><div class="bw-form-row"><label>Project principle</label><div class="bw-input">Small rules, clear verbs, playable first.</div></div></div>
+              <div class="bw-create-actions"><button id="btn-cerebras-gen" class="bw-btn bw-btn-primary bw-btn-large">Generate a first draft <span>↗</span></button><button id="btn-synthesize" class="bw-btn bw-btn-large">Use a local template</button></div>
+              <p class="bw-form-help">You never need AI to make a game. The local templates work offline and are designed to be edited by hand.</p>
             </div>
-
-            <div class="bw-form-row-group">
-              <div class="bw-form-row" style="flex: 1;">
-                <label for="gen-genre">FALLBACK TEMPLATE</label>
-                <select id="gen-genre" class="bw-input">
-                  <option value="rogue">Cyber Rogue (Procedural Dungeon & Combat)</option>
-                  <option value="plasma">Neon Plasma (Harmonic Trigonometric Waveform)</option>
-                  <option value="starfield">Starfield Warp (3D Pseudo-Perspective Vector)</option>
-                  <option value="automata">Cellular Automata (2D Conway Simulation)</option>
-                  <option value="chiptune">Chiptune Matrix (4-Channel Audio Sequencer)</option>
-                  <option value="random">Randomize Seed & Architecture</option>
-                </select>
-              </div>
-
-              <div class="bw-form-row" style="flex: 1;">
-                <label for="cerebras-key">CEREBRAS API KEY (OPTIONAL / STORED LOCALLY)</label>
-                <input id="cerebras-key" type="password" class="bw-input" placeholder="csk-..." />
-              </div>
-            </div>
-
-            <div class="bw-synth-actions">
-              <button id="btn-cerebras-gen" class="bw-btn bw-btn-primary bw-btn-large">⚡ GENERATE WITH CEREBRAS AI</button>
-              <button id="btn-synthesize" class="bw-btn bw-btn-large">PROCEDURAL SEED SYNTHESIS</button>
-            </div>
-
-            <div class="bw-synth-info">
-              <h4>Kernel Architecture Specs:</h4>
-              <ul>
-                <li>• 128×128 4-Bit Indexed Framebuffer (Sweetie-16 Color Standard)</li>
-                <li>• Pure Functional Fennel $\to$ Lua $\to$ Fengari Runtime</li>
-                <li>• 4-Channel Polyphonic Synth with Waveform Shapers</li>
-                <li>• Microsecond Profiler with Live Telemetry Ingestion</li>
-              </ul>
-            </div>
+            <aside class="bw-create-aside"><div class="bw-aside-label">A good first game has</div><ol><li><strong>one verb</strong><span>walk, catch, dodge, grow</span></li><li><strong>one surprise</strong><span>the thing that changes</span></li><li><strong>one ending</strong><span>a reason to play again</span></li></ol></aside>
           </div>
         </div>
 
-        <!-- Tab 3: Cartridge Marketplace -->
-        <div id="tab-market" class="bw-tab-content">
-          <div class="bw-panel-header">
-            <span class="bw-panel-title">COMMUNITY CARTRIDGE MARKETPLACE</span>
-            <span class="bw-tag bw-tag-gold">85% CREATOR REVENUE SPLIT</span>
-          </div>
-          <div class="bw-market-body">
-            <div id="market-list" class="bw-market-grid">
-              <!-- Rendered via JavaScript -->
-            </div>
-          </div>
+        <div id="tab-studio" class="bw-tab-content">
+          <div class="bw-panel-header"><div><span class="bw-eyebrow">STUDIO</span><span id="cart-name" class="bw-panel-title">untitled</span></div><div class="bw-panel-actions"><button id="btn-run" class="bw-btn bw-btn-primary">Run</button><button id="btn-stop" class="bw-btn">Stop</button><button id="btn-example" class="bw-btn">Next example</button><button id="btn-share" class="bw-btn">Share</button><button id="btn-export-png" class="bw-btn">PNG</button><button id="btn-import-png" class="bw-btn">Open</button><input type="file" id="file-input" accept="image/png" hidden /><input type="file" id="project-file-input" accept=".bwproj,application/json" hidden /></div></div>
+          <div class="bw-studio-toolbar"><span class="bw-file-pill">● main.fnl</span><span class="bw-muted">Fennel / Lua</span><div class="bw-toolbar-spacer"></div><button id="btn-save-project" class="bw-text-btn">Save project</button><button id="btn-open-project" class="bw-text-btn">Open project</button></div>
+          <textarea id="editor" class="bw-editor" spellcheck="false" placeholder="(fn _draw []\n  (cls 0)\n  (print &quot;HELLO WORLD&quot; 32 60 4))"></textarea><div id="status" class="bw-status">ready</div>
         </div>
 
-        <!-- Tab 4: BitWeaver Pro Developer Pass -->
-        <div id="tab-pro" class="bw-tab-content">
-          <div class="bw-panel-header">
-            <span class="bw-panel-title">BITWEAVER PRO DEVELOPER PASS</span>
-            <span class="bw-badge-gold">COMMERCIAL LICENSE</span>
-          </div>
-          <div class="bw-pro-body">
-            <div class="bw-pro-hero">
-              <h2 class="bw-pro-heading">Monetize Your Fantasy Micro-Cartridges</h2>
-              <p class="bw-pro-sub">Turn your Fennel & retro VM code into real revenue. Distribute standalone executables, sell on the marketplace, and get unlimited cloud generative synthesis.</p>
-            </div>
+        <div id="tab-market" class="bw-tab-content"><div class="bw-view-intro compact"><span class="bw-eyebrow">LIBRARY</span><h1>Your small shelf of worlds.</h1><p>Play examples, keep your drafts, and collect things other people made.</p></div><div id="market-list" class="bw-market-grid"></div></div>
 
-            <div class="bw-pricing-grid">
-              <div class="bw-pricing-card">
-                <h3>Community</h3>
-                <div class="bw-price">$0 <span>/ forever</span></div>
-                <ul class="bw-price-features">
-                  <li>✓ 128×128 Fantasy Kernel</li>
-                  <li>✓ WebGL CRT Post-Processing</li>
-                  <li>✓ Local Fennel Compilation</li>
-                  <li>✓ Basic PNG Steganography Export</li>
-                </ul>
-                <button class="bw-btn" disabled>CURRENT TIER</button>
-              </div>
-
-              <div class="bw-pricing-card bw-pricing-featured">
-                <div class="bw-card-badge">RECOMMENDED</div>
-                <h3>Pro Developer</h3>
-                <div class="bw-price">$29 <span>/ lifetime pass</span></div>
-                <ul class="bw-price-features">
-                  <li>✓ <strong>85% Marketplace Revenue Split</strong></li>
-                  <li>✓ Unlimited AI & Generative Synthesis</li>
-                  <li>✓ Commercial Game Export License</li>
-                  <li>✓ Custom Hardware Palette & Sound SFX Bank</li>
-                  <li>✓ Instant Stripe Creator Payouts</li>
-                </ul>
-                <button id="btn-buy-pro" class="bw-btn bw-btn-primary bw-btn-large">GET PRO PASS ($29)</button>
-              </div>
-            </div>
-          </div>
-        </div>
-
+        <div id="tab-pro" class="bw-tab-content"><div class="bw-view-intro compact"><span class="bw-eyebrow">PUBLISH</span><h1>Put your world somewhere.</h1><p>When it feels ready, package it as a portable project, share a play link, or sell a finished cartridge.</p></div><div class="bw-publish-grid"><div class="bw-publish-card"><span class="bw-card-index">01</span><h3>Package</h3><p>Make a clean `.bwproj` bundle that opens in BitWeaver with one double-click.</p><button id="btn-publish-project" class="bw-btn bw-btn-primary">Export project</button></div><div class="bw-publish-card"><span class="bw-card-index">02</span><h3>Share</h3><p>Send a playable link or a PNG cartridge that carries the world inside its pixels.</p><button id="btn-publish-share" class="bw-btn">Copy play link</button></div><div class="bw-publish-card"><span class="bw-card-index">03</span><h3>Sell</h3><p>Creator tools and commercial licensing are coming next. Start building the catalog now.</p><button id="btn-buy-pro" class="bw-btn bw-btn-primary">Get creator pass · $29</button></div></div></div>
       </section>
 
-      <!-- Right Panel: CRT Display & Live Hardware -->
-      <section class="bw-panel bw-display-panel">
-        <div class="bw-panel-header">
-          <span class="bw-panel-title">12-BIT CRT DISPLAY</span>
-          <div class="bw-panel-actions">
-            <button id="btn-stats" class="bw-btn" title="Toggle Hardware Profiler">STATS</button>
-            <button id="btn-crt" class="bw-btn bw-btn-active" title="Toggle CRT Shaders">CRT:ON</button>
-            <button id="btn-mute" class="bw-btn" title="Toggle Audio">♪</button>
-          </div>
-        </div>
-        <div class="bw-crt-bezel">
-          <canvas id="screen" width="512" height="512"></canvas>
-          <div id="bw-profiler" class="bw-profiler" style="display:none">
-            <div class="bw-profiler-header">HARDWARE TELEMETRY</div>
-            <div class="bw-profiler-row"><span>FPS</span><span id="pf-fps">0</span></div>
-            <div class="bw-profiler-row"><span>FRAME</span><span id="pf-frame">0.0ms</span></div>
-            <div class="bw-profiler-row"><span>PIXELS</span><span id="pf-pixels">0</span></div>
-            <div class="bw-profiler-row"><span>VM CALLS</span><span id="pf-vm">0</span></div>
-            <div class="bw-profiler-row"><span>COVERAGE</span><span id="pf-coverage">0%</span></div>
-          </div>
-        </div>
-        <div class="bw-display-info">
-          <span id="cart-name">booting...</span>
-          <span id="fps">60 fps</span>
-        </div>
-      </section>
+      <section class="bw-display-panel"><div class="bw-panel-header"><div><span class="bw-eyebrow">PLAYTEST</span><span class="bw-panel-title">12-bit display</span></div><div class="bw-panel-actions"><button id="btn-stats" class="bw-btn">Stats</button><button id="btn-crt" class="bw-btn bw-btn-active">CRT on</button><button id="btn-mute" class="bw-btn">♪</button></div></div><div class="bw-crt-bezel"><canvas id="screen" width="512" height="512"></canvas><div id="bw-profiler" class="bw-profiler" style="display:none"><div class="bw-profiler-header">HARDWARE TELEMETRY</div><div class="bw-profiler-row"><span>FPS</span><span id="pf-fps">0</span></div><div class="bw-profiler-row"><span>FRAME</span><span id="pf-frame">0.0ms</span></div><div class="bw-profiler-row"><span>PIXELS</span><span id="pf-pixels">0</span></div><div class="bw-profiler-row"><span>VM CALLS</span><span id="pf-vm">0</span></div><div class="bw-profiler-row"><span>Coverage</span><span id="pf-coverage">0%</span></div></div></div><div class="bw-display-info"><span id="cart-name">untitled</span><span id="fps">60 fps</span></div></section>
     </main>
-
-    <!-- Toast Notification Banner -->
     <div id="bw-toast" class="bw-toast"></div>
-
-    <!-- Footer -->
-    <footer class="bw-footer">
-      <span>BitWeaver Micro-Kernel v1.0 — Fennel / Lua / Fengari — 128×128 Sweetie-16 Palette — WebGL CRT Pipeline</span>
-    </footer>
+    <footer class="bw-footer"><span>BitWeaver · a tiny game machine</span><span>Fennel / Lua / Fengari · 128×128 · 16 colors</span></footer>
   </div>
-
   <script type="module" src="/src/ui/main.ts"></script>
 </body>
 </html>

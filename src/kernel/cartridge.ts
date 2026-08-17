@@ -83,6 +83,32 @@ export function parseMeta(source: string): CartridgeMeta {
 }
 
 /**
+ * Strip metadata header lines so the Fennel compiler never sees them.
+ * Accepts "; @key value" (Fennel comment) and "@key value" (bare).
+ * These are consumed by parseMeta() and are not valid Fennel syntax.
+ */
+function stripMetadata(source: string): string {
+  const lines = source.split("\n");
+  const kept: string[] = [];
+  let headerDone = false;
+  for (const line of lines) {
+    if (!headerDone) {
+      const trimmed = line.trim();
+      if (trimmed.startsWith(";@") || trimmed.startsWith("; @") || trimmed.startsWith("@")) {
+        continue; // metadata line — skip
+      }
+      if (trimmed === "" || trimmed.startsWith(";")) {
+        // blank or non-metadata comment inside header — skip
+        continue;
+      }
+      headerDone = true;
+    }
+    kept.push(line);
+  }
+  return kept.join("\n");
+}
+
+/**
  * Compile Fennel source to Lua using the embedded Fennel compiler.
  * Runs the compiler inside fengari-web.
  */
@@ -90,6 +116,9 @@ export function compileFennel(source: string): string {
   if (!FENNEL_COMPILER_SRC) {
     throw new Error("Fennel compiler not initialized. Call setFennelCompiler() first.");
   }
+
+  // Strip metadata header lines (they're not valid Fennel).
+  source = stripMetadata(source);
 
   // Create a dedicated compiler VM (we don't want cartridge code mixing with compiler state).
   const L = lauxlib.luaL_newstate();
@@ -140,8 +169,15 @@ end
     lua.lua_pop(L, 1);
     throw new Error("Fennel compilation produced no output");
   }
-  const compiled = readLuaValue(L, -1);
+  let compiled = readLuaValue(L, -1);
   lua.lua_pop(L, 1);
+
+  // Fennel emits `local function` for top-level fns — these are invisible
+  // to the VM's global lookup. Promote the three lifecycle callbacks to
+  // globals so CartridgeRunner can call them.
+  compiled = compiled.replace(/^local function _init\b/m, "function _init");
+  compiled = compiled.replace(/^local function _update\b/m, "function _update");
+  compiled = compiled.replace(/^local function _draw\b/m, "function _draw");
 
   return compiled;
 }

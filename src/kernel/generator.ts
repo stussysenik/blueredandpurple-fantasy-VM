@@ -208,8 +208,7 @@ export class CartridgeGenerator {
       (when (and (< (math.abs (- c.x px)) 7) (< (math.abs (- c.y py)) 7))
         (set score (+ score 100))
         (table.remove cores i)
-        (table.insert cores { :x (+ 12 (rnd 100)) :y (+ 16 (rnd 90)) :c 4 })
-        (break)))))
+        (table.insert cores { :x (+ 12 (rnd 100)) :y (+ 16 (rnd 90)) :c 4 })))))
 
 (fn _draw []
   (cls 0)
@@ -338,9 +337,8 @@ export class CartridgeGenerator {
           active (= i step)
           col (if active 4 10)]
       (rect (+ 16 (* i 12)) (- 80 h) 8 (* h 2) col)
-      (if active
-        (circ (+ 20 (* i 12)) (- 86 h) 3 12)
-        (nil))))
+      (when active
+        (circ (+ 20 (* i 12)) (- 86 h) 3 12))))
   (rectb 8 8 112 112 14)
   (print "SYNTH MATRIX" 28 16 11)
   (print (.. "STEP: " step) 28 104 4)

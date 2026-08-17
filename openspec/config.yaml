@@ -1,0 +1,78 @@
+schema: spec-driven
+
+# Project context shown to AI when creating artifacts.
+# This is the tech stack, conventions, style guides, and domain knowledge.
+context: |
+  ## Project: BitWeaver
+  A 12-bit fantasy micro-kernel for generative retro cartridges. Fennel → Lua → fengari-web, with CRT post-processing.
+  Browser-native fantasy console. Make tiny worlds, share them as PNG cartridges with steganographic source encoding.
+
+  ## Tech Stack
+  - TypeScript (strict), Vite, Vitest
+  - No frontend framework — vanilla TS with DOM APIs
+  - Fengari-web (Lua VM in browser) for cartridge execution
+  - Fennel compiler (loaded at runtime) for cartridge source
+  - Vercel serverless functions (api/) for backend
+  - Stripe for payments (checkout sessions)
+  - Cerebras API for AI cartridge generation
+
+  ## Architecture
+  - `src/kernel/` — Core engine: framebuffer, palette, VM, audio, input, profiler, cartridge runner, generator
+  - `src/ui/` — Web UI: main.ts (orchestration), cartridges.ts (examples), marketplace.ts (monetization)
+  - `src/crt/` — WebGL CRT post-processing renderer
+  - `src/project/` — .bwproj bundle import/export
+  - `api/` — Vercel serverless: generate-cartridge.ts, create-checkout-session.ts
+  - `tests/` — Vitest unit + integration tests
+
+  ## Code Conventions
+  - Functional style, immutable data where possible
+  - No comments unless asked — code should be self-documenting
+  - Match existing style precisely (Karpathy surgical strike)
+  - File extensions in imports (.js for TS modules)
+  - 2-space indentation, single quotes
+
+  ## Domain Language
+  - Cartridge: A Fennel program (_init, _update, _draw) that runs on the kernel
+  - Kernel: The orchestrator (framebuffer, palette, audio, input, VM)
+  - .bwproj: Portable project bundle (JSON)
+  - PNG Cartridge: Steganographic card with source embedded in pixels
+  - Host API: Drawing/input/audio functions available to cartridges (cls, pset, btn, sfx, etc.)
+  - Sweetie-16: The fixed 16-color palette
+
+  ## Current State
+  - Kernel is feature-complete (128x128, 16 colors, 4-channel audio, profiler)
+  - AI generation works (Cerebras) with procedural fallback (5 genres)
+  - PNG steganography export/import works
+  - Stripe checkout scaffolded but in demo mode
+  - UI has tabs: Home, Create, Studio, Library, Publish
+  - No public gallery, no shareable play links, no real revenue
+
+  ## Goal
+  Make BitWeaver sellable like levels.io / MicroConf: public gallery as viral loop,
+  play links as shareable artifacts, real monetization, AI-first onboarding.
+  Weekend-hackathon scope: shippable, billable, one coherent change.
+
+rules:
+  proposal:
+    - Keep under 400 words
+    - Explicitly scope for a weekend hackathon (what NOT to build matters)
+    - Revenue model must be clear
+  specs:
+    - Write deltas only — what's NEW or CHANGED, not a full spec
+    - Use the "Requirement / Scenario" format
+  design:
+    - Prefer existing seams over new ones
+    - No new dependencies without justification
+  tasks:
+    - Each task ≤ 2 hours
+    - Max 5 files per task
+    - Explicit verification step per task
+
+operations:
+  apply:
+    guidance:
+      - Keep diffs minimal and focused
+      - Run `npm run typecheck` after each task
+  archive:
+    guidance:
+      - Summarize what shipped and what's next
