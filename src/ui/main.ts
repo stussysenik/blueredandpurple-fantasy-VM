@@ -8,6 +8,10 @@ import { CARTRIDGES } from "./cartridges.js";
 import { CartridgeGenerator } from "../kernel/generator.js";
 import { CartridgePNG } from "../kernel/png-cart.js";
 import { MARKET_CARTRIDGES, initiateCheckout } from "./marketplace.js";
+import { createProject, parseProject, serializeProject, PROJECT_EXTENSION } from "../project/project.js";
+import { parseMeta } from "../kernel/cartridge.js";
+import { initGallery, renderPlayLink } from "./gallery.js";
+import { publishCartridge } from "./gallery-data.js";
 
 // ── DOM Elements ──────────────────────────────────────────────────
 
@@ -32,11 +36,18 @@ const btnExportPng = document.getElementById("btn-export-png") as HTMLButtonElem
 const btnImportPng = document.getElementById("btn-import-png") as HTMLButtonElement;
 const fileInput = document.getElementById("file-input") as HTMLInputElement;
 const btnShare = document.getElementById("btn-share") as HTMLButtonElement;
+const btnStartCreate = document.getElementById("btn-start-create") as HTMLButtonElement;
+const btnHomeOpen = document.getElementById("btn-home-open") as HTMLButtonElement;
+const starterGrid = document.getElementById("starter-grid") as HTMLDivElement;
+const btnSaveProject = document.getElementById("btn-save-project") as HTMLButtonElement;
+const btnOpenProject = document.getElementById("btn-open-project") as HTMLButtonElement;
+const projectFileInput = document.getElementById("project-file-input") as HTMLInputElement;
+const btnPublishProject = document.getElementById("btn-publish-project") as HTMLButtonElement;
+const btnPublishShare = document.getElementById("btn-publish-share") as HTMLButtonElement;
 
 // Generator Panel Elements
 const genGenre = document.getElementById("gen-genre") as HTMLSelectElement;
 const aiPromptInput = document.getElementById("ai-prompt") as HTMLTextAreaElement;
-const cerebrasKeyInput = document.getElementById("cerebras-key") as HTMLInputElement;
 const btnCerebrasGen = document.getElementById("btn-cerebras-gen") as HTMLButtonElement;
 const btnSynthesize = document.getElementById("btn-synthesize") as HTMLButtonElement;
 
@@ -45,6 +56,15 @@ const marketListEl = document.getElementById("market-list") as HTMLDivElement;
 const btnBuyPro = document.getElementById("btn-buy-pro") as HTMLButtonElement;
 const proBadgeEl = document.getElementById("pro-status-badge") as HTMLSpanElement;
 const toastEl = document.getElementById("bw-toast") as HTMLDivElement;
+
+// Gallery Elements
+const libraryTabEl = document.getElementById("tab-market") as HTMLDivElement;
+const galleryContainer = document.createElement("div");
+let inPlayLinkMode = false;
+let playLinkId: string | null = null;
+
+// Publish Elements
+const btnPublishGallery = document.getElementById("btn-publish-project") as HTMLButtonElement;
 
 // Profiler overlay elements
 const profilerEl = document.getElementById("bw-profiler") as HTMLDivElement;
@@ -79,12 +99,6 @@ async function init(): Promise<void> {
     return;
   }
 
-  // Restore stored Cerebras key
-  const savedKey = localStorage.getItem("cerebras_api_key");
-  if (savedKey && cerebrasKeyInput) {
-    cerebrasKeyInput.value = savedKey;
-  }
-
   // Set up the CRT renderer.
   try {
     crt = new CRTRenderer(canvas, DEFAULT_CRT_PARAMS);
@@ -98,6 +112,17 @@ async function init(): Promise<void> {
   // Check URL params for shared cartridge or checkout return
   checkUrlParams();
 
+  // Check for play link route (/p/<id>)
+  checkPlayLinkRoute();
+
+  // AI-first onboarding: default to Create tab for new users
+  const isReturningUser = localStorage.getItem("bitweaver_visited");
+  if (!isReturningUser && !inPlayLinkMode) {
+    switchTab("synth");
+    localStorage.setItem("bitweaver_visited", "true");
+    setTimeout(() => aiPromptInput?.focus(), 100);
+  }
+
   // If no cart loaded from URL, load default
   if (!editor.value.trim()) {
     editor.value = CARTRIDGES[0].source;
@@ -106,7 +131,15 @@ async function init(): Promise<void> {
 
   // Render marketplace
   renderMarketplace();
+  renderStarterGrid();
   updateProStatus();
+
+  // Init gallery in Library tab
+  initGallery(galleryContainer, showToast, (source: string) => {
+    editor.value = source;
+    switchTab("studio");
+    run();
+  });
 
   // Start the animation loop.
   requestAnimationFrame(loop);
@@ -237,11 +270,6 @@ function importPngFile(file: File): void {
 
 async function generateWithCerebras(): Promise<void> {
   const prompt = aiPromptInput?.value.trim() || "A fast-paced cyber arcade space shooter with laser weapons";
-  const storedKey = cerebrasKeyInput?.value.trim() || localStorage.getItem("cerebras_api_key") || "";
-
-  if (cerebrasKeyInput && cerebrasKeyInput.value.trim()) {
-    localStorage.setItem("cerebras_api_key", cerebrasKeyInput.value.trim());
-  }
 
   btnCerebrasGen.disabled = true;
   btnCerebrasGen.textContent = "⚡ CEREBRAS INFERRING...";
@@ -250,7 +278,7 @@ async function generateWithCerebras(): Promise<void> {
     const res = await fetch("/api/generate-cartridge", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt, apiKey: storedKey }),
+      body: JSON.stringify({ prompt }),
     });
 
     const data = await res.json();
@@ -259,6 +287,7 @@ async function generateWithCerebras(): Promise<void> {
       switchTab("studio");
       run();
       showToast("⚡ Generated by Cerebras Llama-3.3 (1,800 tok/s)!");
+      showPublishPrompt();
       btnCerebrasGen.disabled = false;
       btnCerebrasGen.textContent = "⚡ GENERATE WITH CEREBRAS AI";
       return;
@@ -272,6 +301,63 @@ async function generateWithCerebras(): Promise<void> {
   showToast("Synthesized via Procedural Micro-Kernel Engine ✨");
   btnCerebrasGen.disabled = false;
   btnCerebrasGen.textContent = "⚡ GENERATE WITH CEREBRAS AI";
+}
+
+const STARTER_SHAPES = [
+  { genre: "rogue" as const, title: "Explore & survive", detail: "A tiny place with danger and a reason to move." },
+  { genre: "plasma" as const, title: "Watch & wonder", detail: "A living picture that changes when you touch it." },
+  { genre: "starfield" as const, title: "Move through space", detail: "A fast little journey with a clear destination." },
+  { genre: "automata" as const, title: "Grow a system", detail: "Rules collide, patterns emerge, something becomes alive." },
+  { genre: "chiptune" as const, title: "Make a rhythm", detail: "A small instrument you can play with your hands." },
+];
+
+function renderStarterGrid(): void {
+  if (!starterGrid) return;
+  starterGrid.innerHTML = STARTER_SHAPES.map((shape) => `
+    <button class="bw-starter-card" data-genre="${shape.genre}">
+      <span class="bw-starter-swatch" aria-hidden="true"></span>
+      <strong>${shape.title}</strong><span>${shape.detail}</span>
+    </button>`).join("");
+  starterGrid.querySelectorAll<HTMLButtonElement>("[data-genre]").forEach((button) => {
+    button.addEventListener("click", () => startFromShape(button.dataset.genre ?? "random"));
+  });
+}
+
+function startFromShape(genre: string): void {
+  const validGenre = STARTER_SHAPES.find((shape) => shape.genre === genre)?.genre ?? "random";
+  const generated = CartridgeGenerator.generate({ genre: validGenre, author: "creator" });
+  editor.value = generated.source;
+  switchTab("studio");
+  run();
+  showToast(`${generated.name} is ready to play.`);
+}
+
+function downloadProject(): void {
+  const meta = parseMeta(editor.value);
+  const project = createProject(editor.value, meta, genGenre?.value || "custom");
+  const blob = new Blob([serializeProject(project)], { type: "application/json" });
+  const link = document.createElement("a");
+  link.download = `${project.title || "untitled"}${PROJECT_EXTENSION}`;
+  link.href = URL.createObjectURL(blob);
+  link.click();
+  URL.revokeObjectURL(link.href);
+  showToast("Project bundle exported.");
+}
+
+function openProjectFile(file: File): void {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const project = parseProject(String(reader.result));
+      editor.value = project.cartridge.source;
+      switchTab("studio");
+      run();
+      showToast(`Opened ${project.title}.`);
+    } catch (error) {
+      showToast((error as Error).message, true);
+    }
+  };
+  reader.readAsText(file);
 }
 
 function synthesizeCartridge(): void {
@@ -374,6 +460,80 @@ function updateProStatus(): void {
   }
 }
 
+// ── Gallery & Library Tab ─────────────────────────────────────────
+
+function renderLibraryTab(): void {
+  const existing = libraryTabEl.querySelector(".bw-gallery-wrap");
+  if (existing) return;
+
+  const wrap = document.createElement("div");
+  wrap.className = "bw-gallery-wrap";
+
+  const intro = libraryTabEl.querySelector(".bw-view-intro");
+  if (intro) {
+    intro.after(wrap);
+  } else {
+    libraryTabEl.prepend(wrap);
+  }
+
+  // Move galleryContainer into the wrap
+  wrap.appendChild(galleryContainer);
+}
+
+// ── Publishing Flow ───────────────────────────────────────────────
+
+function handlePublishToGallery(): void {
+  const source = editor.value.trim();
+  if (!source) {
+    showToast("Load or write a cartridge first.", true);
+    return;
+  }
+
+  // Prompt for metadata
+  const title = prompt("Cartridge title:", "untitled");
+  if (!title) return;
+
+  const description = prompt("Short description:", "") || "";
+  const tagsInput = prompt("Tags (comma-separated):", "") || "";
+  const tags = tagsInput.split(",").map((t) => t.trim()).filter(Boolean);
+  const author = prompt("Author name:", "creator") || "creator";
+
+  // Capture thumbnail from canvas
+  const thumbnail = captureThumbnail();
+
+  const result = publishCartridge({ title, author, description, tags, source, thumbnail });
+
+  showToast(`Published! Play link: ${result.playLink}`);
+
+  // Copy link
+  navigator.clipboard.writeText(`${window.location.origin}${result.playLink}`).then(() => {
+    showToast("Play link copied to clipboard! 🔗");
+  }).catch(() => {});
+}
+
+function showPublishPrompt(): void {
+  setTimeout(() => {
+    if (confirm("Publish this cartridge to the public gallery?")) {
+      handlePublishToGallery();
+    }
+  }, 1500);
+}
+
+function captureThumbnail(): string {
+  try {
+    const screen = document.getElementById("screen") as HTMLCanvasElement;
+    if (screen) {
+      const thumb = document.createElement("canvas");
+      thumb.width = 128;
+      thumb.height = 128;
+      const ctx = thumb.getContext("2d")!;
+      ctx.drawImage(screen, 0, 0, 128, 128);
+      return thumb.toDataURL("image/png");
+    }
+  } catch { /* ignore */ }
+  return "";
+}
+
 // ── UI Helpers & URL Parsing ──────────────────────────────────────
 
 function switchTab(tabId: string): void {
@@ -398,11 +558,37 @@ function checkUrlParams(): void {
 
   const urlParams = new URLSearchParams(window.location.search);
   if (urlParams.get("checkout") === "success") {
-    isPro = true;
-    localStorage.setItem("bitweaver_pro", "true");
-    showToast("🎉 Payment Successful! BitWeaver Pro License Unlocked.");
+    const plan = urlParams.get("plan");
+    if (plan === "pro") {
+      isPro = true;
+      localStorage.setItem("bitweaver_pro", "true");
+      updateProStatus();
+      showToast("🎉 Payment Successful! BitWeaver Pro License Unlocked.");
+    } else {
+      showToast("🎉 Purchase successful! Cartridge unlocked.");
+    }
     window.history.replaceState({}, document.title, window.location.pathname);
   }
+}
+
+function checkPlayLinkRoute(): void {
+  const path = window.location.pathname;
+  const match = path.match(/^\/p\/([a-z0-9]{8})$/);
+  if (match) {
+    inPlayLinkMode = true;
+    playLinkId = match[1];
+    hideMainUI();
+    renderPlayLink(playLinkId, document.getElementById("app")!);
+  }
+}
+
+function hideMainUI(): void {
+  const header = document.querySelector(".bw-header") as HTMLElement;
+  const main = document.querySelector(".bw-main") as HTMLElement;
+  const footer = document.querySelector(".bw-footer") as HTMLElement;
+  if (header) header.style.display = "none";
+  if (main) main.style.display = "none";
+  if (footer) footer.style.display = "none";
 }
 
 function setStatus(msg: string, cls: string): void {
@@ -444,6 +630,18 @@ btnExample.addEventListener("click", () => {
 btnShare.addEventListener("click", shareCartridge);
 btnExportPng.addEventListener("click", exportPngCard);
 btnImportPng.addEventListener("click", () => fileInput.click());
+btnStartCreate.addEventListener("click", () => switchTab("synth"));
+btnHomeOpen.addEventListener("click", () => projectFileInput.click());
+btnSaveProject.addEventListener("click", downloadProject);
+btnOpenProject.addEventListener("click", () => projectFileInput.click());
+btnPublishProject.addEventListener("click", downloadProject);
+btnPublishShare.addEventListener("click", shareCartridge);
+
+projectFileInput.addEventListener("change", () => {
+  const file = projectFileInput.files?.[0];
+  if (file) openProjectFile(file);
+  projectFileInput.value = "";
+});
 
 fileInput.addEventListener("change", (e) => {
   const file = (e.target as HTMLInputElement).files?.[0];
@@ -457,9 +655,19 @@ btnBuyPro.addEventListener("click", handleBuyPro);
 tabButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
     const tab = btn.dataset.tab;
-    if (tab) switchTab(tab);
+    if (tab) {
+      switchTab(tab);
+      if (tab === "market") {
+        renderLibraryTab();
+      }
+    }
   });
 });
+
+// Wire publish-to-gallery button
+if (btnPublishGallery) {
+  btnPublishGallery.addEventListener("click", handlePublishToGallery);
+}
 
 btnCrt.addEventListener("click", () => {
   useCrt = !useCrt;
